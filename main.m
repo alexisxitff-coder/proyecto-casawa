@@ -13344,10 +13344,10 @@ static NSString *WQWebBaseURL(void) {
     if (!u) return;
     _status.text = [NSString stringWithFormat:@"Descargando %@...", name];
     __weak typeof(self) weakSelf = self;
-    [[NSURLSession sharedSession] downloadTaskWithURL:u completionHandler:^(NSURL * _Nonnull location, NSURLResponse * _Nullable resp, NSError * _Nonnull error) {
+    [[NSURLSession sharedSession] downloadTaskWithURL:u completionHandler:^(NSURL *location, NSURLResponse *resp, NSError *err) {
         dispatch_async(dispatch_get_main_queue(), ^{
             __strong typeof(weakSelf) self = weakSelf; if (!self) return;
-            if (err || !location) { self->_status.text = [NSString stringWithFormat:@"Error descargando: %@", err.localizedDescription ?: @"?"]; return; }
+            if (err || !location) { self->_status.text = @"Error de red"; return; }
             NSFileManager *fm = NSFileManager.defaultManager;
             NSString *docs = NSSearchPathForDirectoriesInDomains(NSDocumentDirectory, NSUserDomainMask, YES).firstObject ?: NSTemporaryDirectory();
             NSString *base = [docs stringByAppendingPathComponent:@"WebDownloads"];
