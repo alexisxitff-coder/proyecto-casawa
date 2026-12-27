@@ -1,6 +1,6 @@
 //
 //  WQLocalizationTests.m
-//  WQ Files regression tests
+//  CASAWA EXTERNAL regression tests
 //
 //  Runs against the real <lang>.lproj tables (run_localization_tests.sh copies
 //  them next to the binary and passes -AppleLanguages, and -WQLanguage for the
@@ -60,7 +60,7 @@ static void TestRawTextIsNotTranslated(NSString *language)
 }
 
 // Plural forms (Localizable.stringsdict, review de650ed) follow the rules of
-// the language in use, also when it was picked in WQ Files and iOS launched
+// the language in use, also when it was picked in CASAWA EXTERNAL and iOS launched
 // the app in another one.
 static void TestPluralForms(NSString *language)
 {
@@ -112,7 +112,7 @@ int main(int argc, const char *argv[])
         if (argc < 2) { fprintf(stderr, "usage: %s <language> -AppleLanguages '(<language>)'\n", argv[0]); return 2; }
         NSString *language = @(argv[1]);
         // The tables are really in use: the launch language, or the one picked
-        // in WQ Files (-WQLanguage) whatever the launch language is.
+        // in CASAWA EXTERNAL (-WQLanguage) whatever the launch language is.
         WQCheck([WQLanguageInUse() isEqualToString:language]);
         NSString *picked = [NSUserDefaults.standardUserDefaults stringForKey:WQLanguageDefaultsKey];
         if ([picked isEqualToString:language])

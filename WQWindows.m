@@ -1,6 +1,6 @@
 //
 //  WQWindows.m
-//  WQ Files: windows of the four tabs (#121), without UIKit
+//  CASAWA EXTERNAL: windows of the four tabs (#121), without UIKit
 //
 
 #import "WQWindows.h"

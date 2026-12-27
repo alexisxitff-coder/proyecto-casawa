@@ -1,4 +1,4 @@
-# WQ Files — review follow-up, 19 December 2026
+# CASAWA EXTERNAL — review follow-up, 19 December 2026
 
 Scope: the current tree (starting from commit `a5fb9c7`) after the earlier read-only review at `5d7a907`, plus the fixes made in this pass. The review covered bugs, concurrency, file safety, UI performance, code quality, translations and stability.
 

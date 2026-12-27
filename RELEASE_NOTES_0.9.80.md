@@ -19,7 +19,7 @@ Windows let you keep several folders open and switch between them. Thumbnails lo
   - **Unsaved changes:** a window with unsaved changes asks before it closes.
   - **Availability:** windows are in the new design only.
 - **Favorites order (#123):** tap **Edit** in the Favorites list, or **Edit Order…** in the Favorites ••• menu on Home, and drag a Favorite to its place.
-- **Plural forms:** item counts, selections, Delete, Move and Copy questions and app counts use the correct plural in 32 languages, following the language picked in WQ Files. English no longer says "1 keys".
+- **Plural forms:** item counts, selections, Delete, Move and Copy questions and app counts use the correct plural in 32 languages, following the language picked in CASAWA EXTERNAL. English no longer says "1 keys".
 
 ## Improved
 
@@ -43,7 +43,7 @@ Windows let you keep several folders open and switch between them. Thumbnails lo
   - **Import** won't place a database beside a -wal left from another one. Importing a single file picks a free name instead; other ways of importing refuse with the reason.
   - **Replace** and **File Backups restore** keep a database and its -wal in one backup, so undoing brings back the rows that were only in the -wal.
   - **Restore** checks the whole set first and puts everything back if a step fails.
-- **Crash in hotd0g Local Setup (#122):** some signing tools force folder pickers to make a copy. iOS then refused the folder picker and WQ Files crashed. It now explains what to change instead.
+- **Crash in hotd0g Local Setup (#122):** some signing tools force folder pickers to make a copy. iOS then refused the folder picker and CASAWA EXTERNAL crashed. It now explains what to change instead.
 - **Unsaved edits:** these used to throw away unsaved changes. Now they ask first, as Back and Home do:
   - swiping the Settings sheet down
   - the full-screen back swipe on iOS 26
@@ -70,9 +70,9 @@ Windows let you keep several folders open and switch between them. Thumbnails lo
 - **File viewer:** text that only looks like a plist stays editable text.
 - **Wi-Fi sharing:** the password lockout counts each address separately.
 - **Shortcuts:**
-  - **Get File** and **List Folder** stay out of WQ Files' own Library.
+  - **Get File** and **List Folder** stay out of CASAWA EXTERNAL' own Library.
   - **Back Up App Data** and **Back Up App Group** also need the Read switch.
-- **SQLite viewer:** leaving the viewer just as a slow query started could crash WQ Files.
+- **SQLite viewer:** leaving the viewer just as a slow query started could crash CASAWA EXTERNAL.
 - **Preparing stuck on screen:** opening media from a folder with an active search no longer leaves "Preparing" up for good.
 - **Delete during a search:** deleting a folder from search results asks its question instead of doing nothing.
 - **Smaller fixes:** many other small fixes to the file core, ZIP export, the Inspector, the update check, App names and the icon picker.

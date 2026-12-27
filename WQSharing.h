@@ -1,6 +1,6 @@
 //
 //  WQSharing.h
-//  WQ Files temporary exports and share sheets
+//  CASAWA EXTERNAL temporary exports and share sheets
 //
 
 #import <UIKit/UIKit.h>
@@ -13,7 +13,7 @@ void wq_share_folder(UIViewController *host, NSString *dir, NSString *_Nullable 
 // ZIP, and opens the system's folder chooser for them. Items that refuse
 // reading, links and special files are left out, which is said first.
 void wq_save_to_files(UIViewController *host, NSArray<NSString *> *paths);
-// The Files app hides WQ Files while its Documents folder is empty (#143):
+// The Files app hides CASAWA EXTERNAL while its Documents folder is empty (#143):
 // creates the (empty) Backups folder there when nothing visible is in it.
 void wq_show_in_files_app(void);
 void wq_share_cancel(UIViewController *host);

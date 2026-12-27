@@ -1,6 +1,6 @@
 //
 //  WQHexViewer.h
-//  WQ Files
+//  CASAWA EXTERNAL
 //
 //  Hex viewer and editor for files of any size: reads in pages on demand,
 //  go to offset, find hex or text, overwrite bytes in place (wq_patch, with a

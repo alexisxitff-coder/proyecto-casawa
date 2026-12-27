@@ -1,9 +1,9 @@
 //
 //  WQStoreIconsSupport.h
-//  WQ Files
+//  CASAWA EXTERNAL
 //
 //  Settings → App Store Icons (off by default). Other apps' icons can't be
-//  read with worse_query, so WQ Files can ask Apple's public App Store lookup
+//  read with worse_query, so CASAWA EXTERNAL can ask Apple's public App Store lookup
 //  for them instead: https://itunes.apple.com/lookup?bundleId=a,b,c&country=xx
 //  returns each app's artwork URL on mzstatic.com. Sends the bundle ids and
 //  the region to Apple; sideloaded and removed apps have no entry.

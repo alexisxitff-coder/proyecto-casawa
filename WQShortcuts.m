@@ -1,6 +1,6 @@
 //
 //  WQShortcuts.m
-//  WQ Files
+//  CASAWA EXTERNAL
 //
 //  GPL-3.0-or-later.
 //
@@ -30,7 +30,7 @@ void wq_set_shortcuts_may_change(BOOL allowed)
     [NSUserDefaults.standardUserDefaults setBool:allowed forKey:kWQShortcutsChangePref];
 }
 
-// Off by default (#85): reading runs without opening WQ Files or asking, so an
+// Off by default (#85): reading runs without opening CASAWA EXTERNAL or asking, so an
 // imported shortcut could otherwise read any app's data and send it on.
 BOOL wq_shortcuts_may_read(void)
 {
@@ -60,9 +60,9 @@ static WQShortcutResult *wq_shortcut_done(NSString *path)
 WQShortcutResult *wq_shortcut_refusal(BOOL deleting)
 {
     if (!wq_shortcuts_may_change())
-        return wq_shortcut_failure(WQLocalized(@"Shortcuts may not change files. Turn on Allow Shortcuts to Change Files in the settings of WQ Files."));
+        return wq_shortcut_failure(WQLocalized(@"Shortcuts may not change files. Turn on Allow Shortcuts to Change Files in the settings of CASAWA EXTERNAL."));
     if (deleting && !wq_deleting_allowed())
-        return wq_shortcut_failure(WQLocalized(@"Turn on Allow Deleting on the start screen of WQ Files to delete, clear or clean."));
+        return wq_shortcut_failure(WQLocalized(@"Turn on Allow Deleting on the start screen of CASAWA EXTERNAL to delete, clear or clean."));
     return nil;
 }
 
@@ -80,7 +80,7 @@ static NSString *wq_shortcut_path(NSString *text)
     return path;
 }
 
-// WQ Files' own container outside Documents: its temporary folder (which the
+// CASAWA EXTERNAL' own container outside Documents: its temporary folder (which the
 // launch sweep empties without a backup, so moving a file there deleted it
 // while Allow Deleting was off), its preferences (where the Shortcuts
 // switches live) and its inspectors. No action changes anything there, or
@@ -94,7 +94,7 @@ static BOOL wq_shortcut_is_private(NSString *path)
     if (![given hasPrefix:[home stringByAppendingString:@"/"]]) return NO;
     NSString *documents = [home stringByAppendingPathComponent:@"Documents"];
     BOOL allowed = [given isEqualToString:documents] || [given hasPrefix:[documents stringByAppendingString:@"/"]];
-    if (!allowed) wq_log(@"shortcut: %@ is inside WQ Files' own container; refused", given);
+    if (!allowed) wq_log(@"shortcut: %@ is inside CASAWA EXTERNAL' own container; refused", given);
     return !allowed;
 }
 
@@ -134,12 +134,12 @@ WQShortcutResult *wq_shortcut_perform(NSString *what, WQShortcutGate gate, WQSho
     dispatch_sync(wq_io(), ^{ @autoreleasepool {
         if (gate == WQShortcutGateRead) {
             if (!wq_shortcuts_may_read())
-                result = wq_shortcut_failure(WQLocalized(@"Shortcuts may not read files. Turn on Allow Shortcuts to Read Files in the settings of WQ Files."));
+                result = wq_shortcut_failure(WQLocalized(@"Shortcuts may not read files. Turn on Allow Shortcuts to Read Files in the settings of CASAWA EXTERNAL."));
             if (result) return;
         } else {
             result = wq_shortcut_refusal(gate == WQShortcutGateDelete);
             if (!result && CFAbsoluteTimeGetCurrent() - queued > kWQShortcutMaxWait)
-                result = wq_shortcut_failure(WQLocalized(@"WQ Files was busy for too long, so the action was not run. Try again."));
+                result = wq_shortcut_failure(WQLocalized(@"CASAWA EXTERNAL was busy for too long, so the action was not run. Try again."));
             if (result) return;
         }
         result = work();
@@ -154,7 +154,7 @@ static WQShortcutResult *wq_shortcut_bad_name(void)
 }
 
 // Get File copies of this process that Shortcuts has long finished with
-// (an automation can ask for many large files without WQ Files ever being
+// (an automation can ask for many large files without CASAWA EXTERNAL ever being
 // relaunched, and the launch sweep only runs then).
 static void wq_shortcut_sweep_exports(void)
 {
@@ -176,7 +176,7 @@ static void wq_shortcut_sweep_exports(void)
 WQShortcutResult *wq_shortcut_read_refusal(void)
 {
     if (wq_shortcuts_may_read()) return nil;
-    return wq_shortcut_failure(WQLocalized(@"Shortcuts may not read files. Turn on Allow Shortcuts to Read Files in the settings of WQ Files."));
+    return wq_shortcut_failure(WQLocalized(@"Shortcuts may not read files. Turn on Allow Shortcuts to Read Files in the settings of CASAWA EXTERNAL."));
 }
 
 static WQShortcutResult *wq_shortcut_bad_path(void)
@@ -210,7 +210,7 @@ WQShortcutResult *wq_shortcut_export(NSString *pathText)
     return wq_shortcut_perform([@"get " stringByAppendingString:path], WQShortcutGateRead, ^WQShortcutResult *{
         struct stat st;
         if (!wq_stat(path, &st)) return wq_shortcut_failure(WQLocalized(@"Not found."));
-        if (!S_ISREG(st.st_mode)) return wq_shortcut_failure(WQLocalized(@"WQ Files can't open this file."));
+        if (!S_ISREG(st.st_mode)) return wq_shortcut_failure(WQLocalized(@"CASAWA EXTERNAL can't open this file."));
         // Earlier copies go after ten minutes; what a quit leaves is swept at
         // launch once it is an hour old (wq_share_sweep_stale_exports).
         wq_shortcut_sweep_exports();
@@ -309,7 +309,7 @@ WQShortcutResult *wq_shortcut_save(NSString *localFile, NSString *folderText, NS
         struct stat st;
         NSString *error = nil;
         if (replace && wq_stat(wanted, &st)) {
-            if (!S_ISREG(st.st_mode)) return wq_shortcut_failure(WQLocalized(@"WQ Files can't open this file."));
+            if (!S_ISREG(st.st_mode)) return wq_shortcut_failure(WQLocalized(@"CASAWA EXTERNAL can't open this file."));
             // New bytes under an old -wal would be read with its rows applied.
             NSString *pending = wq_sqlite_family_pending_refusal(wanted);
             if (pending) return wq_shortcut_failure(pending);

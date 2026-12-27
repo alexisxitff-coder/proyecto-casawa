@@ -1,13 +1,13 @@
-# Sideload WQ Files properly
+# Sideload CASAWA EXTERNAL properly
 
-WQ Files reaches other apps' folders through one of two sandbox escapes, and
-both depend on **how WQ Files was signed**. Most "it doesn't work" reports
-came down to the signature, not to WQ Files or iOS. This guide shows which
+CASAWA EXTERNAL reaches other apps' folders through one of two sandbox escapes, and
+both depend on **how CASAWA EXTERNAL was signed**. Most "it doesn't work" reports
+came down to the signature, not to CASAWA EXTERNAL or iOS. This guide shows which
 tool to use on your iOS version, what each tool does to the signature, and
 how to fix the problems that have come up so far.
 
 > [!TIP]
-> Not sure if your install is right? Open WQ Files, tap **Log**, and look at
+> Not sure if your install is right? Open CASAWA EXTERNAL, tap **Log**, and look at
 > the first lines. [Check your install](#check-your-install) explains them.
 
 ## Which tool for your iOS version
@@ -18,23 +18,23 @@ how to fix the problems that have come up so far.
 | **iOS 15 to 18** | hotd0g | the **application-identifier** must match the installed bundle ID | AltStore, SideStore, Impactor, Sideloadly, TrollStore (with the `.tipa`) |
 | **iOS 27.3 beta 2 and later** | hotd0g (worse_query is patched) | same as iOS 15 to 18 | same as iOS 15 to 18 |
 
-Without an App Group on iOS 26 and 27, WQ Files falls back to hotd0g, which
+Without an App Group on iOS 26 and 27, CASAWA EXTERNAL falls back to hotd0g, which
 also works there but needs a [carrier folder](#hotd0g-carrier-ios-18-and-27)
 and can't show System Data. So an App Group is still worth having.
 
-## What WQ Files needs from the signature
+## What CASAWA EXTERNAL needs from the signature
 
-Three things decide whether WQ Files can reach other apps:
+Three things decide whether CASAWA EXTERNAL can reach other apps:
 
-1. **An App Group** (iOS 26/27, worse_query). WQ Files uses whichever group it
+1. **An App Group** (iOS 26/27, worse_query). CASAWA EXTERNAL uses whichever group it
    receives, so the name doesn't matter. Tools that sign with your Apple ID
    create one for you; a certificate (`.p12`) with a **wildcard** profile
    can't contain one.
 2. **An application-identifier that names the installed app** (hotd0g, all
    versions). The Siri Shortcuts service, which hotd0g goes through, looks up
-   WQ Files by the bundle ID in `application-identifier` (`TEAMID.bundle.id`)
+   CASAWA EXTERNAL by the bundle ID in `application-identifier` (`TEAMID.bundle.id`)
    and cuts the connection (error 4097) if no installed app has that ID. Some
-   signers write a different ID there than the one they install WQ Files
+   signers write a different ID there than the one they install CASAWA EXTERNAL
    under. On iOS 16 and 17, a signature with **no** application-identifier
    is cut off too.
 3. **A normal install.** Some install methods change how iOS treats the app
@@ -56,7 +56,7 @@ application-identifier matched, so both routes work.
   Updates then show up in the app.
 - They add your team ID to the bundle ID and App Group
   (`cz.kolbi.wqfiles.ABCDE12345`, `group.cz.kolbi.wqfiles.ABCDE12345`). That's
-  expected; WQ Files uses whatever it gets.
+  expected; CASAWA EXTERNAL uses whatever it gets.
 - With a **free Apple ID**, Apple's limits apply: the app expires after 7
   days unless the store refreshes it, and only 3 sideloaded apps can be
   active at a time.
@@ -78,14 +78,14 @@ account. A good choice if you don't want a store app on the phone.
 
 Works with a **paid** developer account (tested). With a **free** Apple ID it
 may not add the App Group ([#33](https://github.com/kolbicz/WQFiles/issues/33)):
-the Log then says "No App Group", and on iOS 26/27 WQ Files uses hotd0g
+the Log then says "No App Group", and on iOS 26/27 CASAWA EXTERNAL uses hotd0g
 instead (that works; tested with a free certificate on iPadOS 27.0.1). For
 worse_query, use AltStore, SideStore or Impactor.
 
 ### LiveContainer
 
-Works. Inside LiveContainer, iOS reports WQ Files' App Group as a stand-in
-folder in LiveContainer's own group; WQ Files detects that and uses the real
+Works. Inside LiveContainer, iOS reports CASAWA EXTERNAL' App Group as a stand-in
+folder in LiveContainer's own group; CASAWA EXTERNAL detects that and uses the real
 group folder (Log: `App group: LiveContainer stand-in …`,
 [#65](https://github.com/kolbicz/WQFiles/issues/65)). Tested on iOS 18.7.8
 with hotd0g ([#98](https://github.com/kolbicz/WQFiles/issues/98)).
@@ -97,10 +97,10 @@ bought from a certificate seller.
 
 - **App Group:** the profile has to contain one. **Wildcard profiles**
   (App ID `*`), which most sellers provide, can't, so signing fails with an
-  entitlement error or WQ Files reports "No App Group". WQ Files then uses
+  entitlement error or CASAWA EXTERNAL reports "No App Group". CASAWA EXTERNAL then uses
   hotd0g on iOS 26/27, which works but needs a carrier.
 - **Entitlements:** some signers don't embed the entitlements properly. In
-  one case WQ Files said "No App Group" with a paid certificate until the
+  one case CASAWA EXTERNAL said "No App Group" with a paid certificate until the
   user switched to KSign ([#82](https://github.com/kolbicz/WQFiles/issues/82)).
 - **application-identifier:** check that the signer keeps the bundle ID you
   install under. With a wildcard profile the application-identifier must
@@ -112,7 +112,7 @@ bought from a certificate seller.
 ### Signulous and similar signing services
 
 **Signulous signs under an App ID of its own** (it looks like
-`app.turnip9312.polarbear7586`) but keeps WQ Files' bundle ID by default. The
+`app.turnip9312.polarbear7586`) but keeps CASAWA EXTERNAL' bundle ID by default. The
 Siri Shortcuts service then finds no installed app with that ID and cuts
 hotd0g off (error 4097). Turn on **Match provisioning identifier** and sign
 again; that fixed it in [#95](https://github.com/kolbicz/WQFiles/issues/95)
@@ -137,7 +137,7 @@ iPadOS 17.7.11 and iOS 18.0.1. Installing it over WQFiles.ipa keeps your
 data.
 
 Right after a TrollStore install or a jailbreak, iOS may not have registered
-WQ Files yet (Log: `LaunchServices record: no`). Restart, or run `uicache`
+CASAWA EXTERNAL yet (Log: `LaunchServices record: no`). Restart, or run `uicache`
 on a jailbroken device.
 
 ### Xcode or your own developer account
@@ -152,13 +152,13 @@ keep the App Group entitlement. To build from source, see
 
 Installing directly over USB with `ios-deploy` or `ideviceinstaller` works
 for most things, but on iOS 27.2.1 iOS then didn't hand a picked **folder**
-back to WQ Files: **Import as Backup… → Folder** and **Import Folder** did
+back to CASAWA EXTERNAL: **Import as Backup… → Folder** and **Import Folder** did
 nothing, while picking a file worked ([#72](https://github.com/kolbicz/WQFiles/issues/72)).
 Install with one of the tools above, or zip the folder and pick the ZIP.
 
 ## Check your install
 
-Open WQ Files, tap **Log** on the start screen (or **Settings → Log**). The
+Open CASAWA EXTERNAL, tap **Log** on the start screen (or **Settings → Log**). The
 first lines tell you what it got:
 
 ```
@@ -169,7 +169,7 @@ The App Group it received. "No App Group" means the signer dropped it
 (iOS 26/27 then use hotd0g).
 
 ```
-hotdog: the Siri Shortcuts service identifies WQ Files as "X" (from application-identifier …), installed as "Y"; LaunchServices record: yes
+hotdog: the Siri Shortcuts service identifies CASAWA EXTERNAL as "X" (from application-identifier …), installed as "Y"; LaunchServices record: yes
 ```
 
 hotd0g's view of the signature. **X and Y must be the same** and the record
@@ -182,14 +182,14 @@ health: iOS 18.0.1: App Group=ok, Other apps' folders=ok, Sandbox access=ok, App
 The startup check. **Other apps' folders=ok** is the one that matters.
 
 The first line of every Log also shows the version and the build's commit,
-for example `WQ Files 0.9.71 (137, d5a6681)`. Include the whole Log when you
+for example `CASAWA EXTERNAL 0.9.71 (137, d5a6681)`. Include the whole Log when you
 open an issue.
 
 ## Problems we've seen, and the fix
 
 ### "No App Group"
 
-The signer didn't add one or dropped it. On iOS 26/27 WQ Files uses hotd0g
+The signer didn't add one or dropped it. On iOS 26/27 CASAWA EXTERNAL uses hotd0g
 instead, so it may still work. For worse_query, re-sign with AltStore,
 SideStore or Impactor, or with a profile that contains an App Group
 ([#4](https://github.com/kolbicz/WQFiles/issues/4),
@@ -203,9 +203,9 @@ The Log shows `VoiceShortcuts XPC interrupted` several times, then
 
 | The Log says | Cause | Fix |
 |---|---|---|
-| `identifies WQ Files as "X" … installed as "Y"`, X ≠ Y (or X = `*`) | the signer wrote another ID into application-identifier | sign so that the IDs match; Signulous: **Match provisioning identifier** ([#95](https://github.com/kolbicz/WQFiles/issues/95), [#99](https://github.com/kolbicz/WQFiles/issues/99)) |
+| `identifies CASAWA EXTERNAL as "X" … installed as "Y"`, X ≠ Y (or X = `*`) | the signer wrote another ID into application-identifier | sign so that the IDs match; Signulous: **Match provisioning identifier** ([#95](https://github.com/kolbicz/WQFiles/issues/95), [#99](https://github.com/kolbicz/WQFiles/issues/99)) |
 | `(from the signing identifier)` on iOS 16 or 17 | no application-identifier, typically WQFiles.ipa under TrollStore | install `WQFiles-trollstore.tipa` ([#94](https://github.com/kolbicz/WQFiles/issues/94)) |
-| `LaunchServices record: no` | iOS hasn't registered WQ Files yet | restart; jailbroken: `uicache` |
+| `LaunchServices record: no` | iOS hasn't registered CASAWA EXTERNAL yet | restart; jailbroken: `uicache` |
 | X = Y and `record: yes` | the service isn't running or is stuck | restart the device ([below](#every-folder-refused-after-a-while)) |
 
 ### Every folder refused after a while
@@ -224,7 +224,7 @@ If it keeps coming back on a jailbroken device, a tweak injected into
 
 ### iOS 15: every folder refused in 0.9.70
 
-A bug in 0.9.70 made hotd0g refuse every folder on iOS 15, however WQ Files
+A bug in 0.9.70 made hotd0g refuse every folder on iOS 15, however CASAWA EXTERNAL
 was installed. Update to 0.9.71.
 
 ### hotd0g carrier (iOS 18 and 27)
@@ -236,10 +236,10 @@ folder is only bookmarked, not read. iOS 15 to 17 don't need one.
 
 ### Every folder refused with `token cache recovery failed`
 
-worse_query briefly swaps WQ Files' own `Library/Caches` in the App Group. If
-another app signed with the **same App Group** changes that folder, WQ Files
+worse_query briefly swaps CASAWA EXTERNAL' own `Library/Caches` in the App Group. If
+another app signed with the **same App Group** changes that folder, CASAWA EXTERNAL
 refuses tokens rather than risk the contents. Don't sign other apps with
-WQ Files' App Group. **Settings → Troubleshooting → Reset Access Cache** puts
+CASAWA EXTERNAL' App Group. **Settings → Troubleshooting → Reset Access Cache** puts
 the folder back.
 
 ### Picking a folder does nothing
@@ -248,9 +248,9 @@ See [ios-deploy and ideviceinstaller](#ios-deploy-and-ideviceinstaller).
 
 ### iOS 27.3 beta 2 and later
 
-worse_query is patched there and WQ Files uses hotd0g automatically. It
+worse_query is patched there and CASAWA EXTERNAL uses hotd0g automatically. It
 hasn't been confirmed on 27.3 yet, and one report from the 27.3 RC shows the
-service cutting WQ Files off ([#96](https://github.com/kolbicz/WQFiles/issues/96)).
+service cutting CASAWA EXTERNAL off ([#96](https://github.com/kolbicz/WQFiles/issues/96)).
 If no folder opens, restart once and open an issue with the Log.
 
 ## Updating without losing data
@@ -259,8 +259,8 @@ If no folder opens, restart once and open an issue with the Log.
   the old one keeps your data, backups and settings.
 - **Another tool, another Apple ID, or a changed bundle ID** (for example
   re-signing in Signulous with Match provisioning identifier): iOS installs
-  WQ Files as a **new app** with an empty container. Before switching,
-  export what you keep in WQ Files (app backups are in
+  CASAWA EXTERNAL as a **new app** with an empty container. Before switching,
+  export what you keep in CASAWA EXTERNAL (app backups are in
   `WQFiles/AppBackups`; share them out or copy them to On My iPhone).
 - **TrollStore:** `WQFiles-trollstore.tipa` over `WQFiles.ipa`, or the other
   way round, keeps your data.
@@ -268,9 +268,9 @@ If no folder opens, restart once and open an issue with the Log.
 ## What not to do
 
 - **Don't inject dylibs or tweaks you can't read the source of** into
-  WQ Files ([#13](https://github.com/kolbicz/WQFiles/issues/13)). WQ Files
+  CASAWA EXTERNAL ([#13](https://github.com/kolbicz/WQFiles/issues/13)). CASAWA EXTERNAL
   can read every other app's data, so anything running inside it can too.
-- **Don't sign other apps with WQ Files' App Group**: see
+- **Don't sign other apps with CASAWA EXTERNAL' App Group**: see
   [token cache recovery failed](#every-folder-refused-with-token-cache-recovery-failed).
 - **Don't add entitlements you don't need.** The Siri entitlement
   (`entitlements-hotd0g.plist`) hasn't been needed on any tested device.

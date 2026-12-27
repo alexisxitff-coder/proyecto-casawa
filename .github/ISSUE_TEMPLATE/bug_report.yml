@@ -1,5 +1,5 @@
 name: Bug report
-description: Something in WQ Files doesn't work as it should
+description: Something in CASAWA EXTERNAL doesn't work as it should
 labels: ["bug"]
 body:
   - type: textarea
@@ -15,7 +15,7 @@ body:
   - type: input
     id: version
     attributes:
-      label: WQ Files version
+      label: CASAWA EXTERNAL version
       description: Shown in Settings → About, and in the first line of the Log.
       placeholder: 0.9.32 (117)
     validations:
@@ -31,7 +31,7 @@ body:
     id: signing
     attributes:
       label: Installed with
-      description: The sideloading tool, and whether WQ Files runs inside LiveContainer.
+      description: The sideloading tool, and whether CASAWA EXTERNAL runs inside LiveContainer.
       placeholder: SideStore
     validations:
       required: true
@@ -50,5 +50,5 @@ body:
     id: log
     attributes:
       label: Log
-      description: In WQ Files, open Log right after the problem, tap Share and paste the text here. Check it for anything you don't want to publish (app names, paths).
+      description: In CASAWA EXTERNAL, open Log right after the problem, tap Share and paste the text here. Check it for anything you don't want to publish (app names, paths).
       render: text

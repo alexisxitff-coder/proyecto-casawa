@@ -1,6 +1,6 @@
 //
 //  WQArchive.h
-//  WQ Files
+//  CASAWA EXTERNAL
 //
 //  Minimal ZIP writer and reader (stored and deflate, via zlib). Files are
 //  read through a small I/O table, so the same code works on other apps'
@@ -53,7 +53,7 @@ WQArchiveIO *wq_archive_posix_io(void);
 int wq_archive_errno(NSError *_Nullable error);
 
 // Extraction limits, checked before anything is written (the number of entries
-// also when writing, so WQ Files can open its own ZIPs): number of entries,
+// also when writing, so CASAWA EXTERNAL can open its own ZIPs): number of entries,
 // path components and bytes of one entry's relative path.
 enum { kWQZipMaxEntries = 100000, kWQZipMaxPathDepth = 128, kWQZipMaxPathBytes = 1024 };
 

@@ -1,6 +1,6 @@
 //
 //  WQCache.m
-//  WQ Files cache cleaner
+//  CASAWA EXTERNAL cache cleaner
 //  GPL-3.0-or-later.
 //
 
@@ -707,7 +707,7 @@ static NSString *WQCacheSelectionKey(WQCacheItem *item)
         NSString *date = [NSDateFormatter localizedStringFromDate:_scanTask.finishedAt dateStyle:NSDateFormatterShortStyle timeStyle:NSDateFormatterShortStyle];
         prompt = WQLocalizedFormat(@"Last scanned %@ · Pull to refresh", date);
     }
-    if (_scanTask.persistenceFailed) prompt = WQLocalized(@"Could not save scan state. Keep WQ Files open.");
+    if (_scanTask.persistenceFailed) prompt = WQLocalized(@"Could not save scan state. Keep CASAWA EXTERNAL open.");
     // The iPad's tab bar sits where the prompt is drawn: the list shows it then.
     BOOL covered = wq_tab_bar_covers_prompt(self);
     if (covered) self.navigationItem.prompt = nil;
@@ -1064,7 +1064,7 @@ static NSString *WQCacheSelectionKey(WQCacheItem *item)
             for (NSString *c in containers) {
                 if (cancellation.isCancelled) return;
                 idx++;
-                // Never WQ Files itself: its tmp holds an open database's
+                // Never CASAWA EXTERNAL itself: its tmp holds an open database's
                 // working copy and upload staging, its Caches the saved
                 // container scan. The Apps scan leaves it out the same way.
                 if ([[c stringByResolvingSymlinksInPath] isEqualToString:ownHome]) continue;

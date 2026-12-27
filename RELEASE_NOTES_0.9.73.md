@@ -15,7 +15,7 @@ Folders can be shown as icons, pictures and videos get thumbnails, and search re
 
 ## Changed
 
-- **Files iOS won't let you save open read-only (#101).** Before a viewer opens, WQ Files checks whether the file can be saved, without changing it. If it can't, the text, plist, hex and SQLite viewers open read-only, so an edit no longer fails only when you tap Save. The text and hex viewers say "read only" at the top.
+- **Files iOS won't let you save open read-only (#101).** Before a viewer opens, CASAWA EXTERNAL checks whether the file can be saved, without changing it. If it can't, the text, plist, hex and SQLite viewers open read-only, so an edit no longer fails only when you tap Save. The text and hex viewers say "read only" at the top.
 - **Apps during a scan (#109):** tapping an app while a scan runs opens its sheet with **Open Data Folder** and **Copy Bundle ID**, instead of doing nothing. Back up, restore and clear become available when the scan is done. During a backup, restore or clear, taps still wait.
 - **hotd0g setup comes to you (#107):** when hotd0g is the only route, other apps' folders fail and there is no carrier, the startup check opens **Set Up hotd0g Without iCloud** by itself, once per launch. Before, you had to find hotd0g Local Setup in Troubleshooting.
 - **System Data and System Groups (#103)** are hidden when the signature has no App Group. Without one only hotd0g runs, and it can't reach those areas, so on iOS 27 they were offered but failed to open. A note about hotd0g is shown instead.

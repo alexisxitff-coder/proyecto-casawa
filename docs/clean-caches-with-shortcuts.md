@@ -3,7 +3,7 @@
 This guide makes a shortcut that clears the caches of the apps you choose,
 with one tap or automatically every night. It takes about five minutes.
 
-WQ Files' **Clean App Caches** action empties one app's `Library/Caches` and
+CASAWA EXTERNAL' **Clean App Caches** action empties one app's `Library/Caches` and
 `tmp` folders, the same as the Cache Cleaner does for that app. Your data,
 logins and settings are not touched. The shortcut below runs that action for
 each app on a list.
@@ -11,11 +11,11 @@ each app on a list.
 > [!NOTE]
 > The shortcut cleans only the apps on its list. It doesn't clean crash logs
 > or the items you added to the Cache Cleaner yourself; use the Cache Cleaner
-> in WQ Files for those.
+> in CASAWA EXTERNAL for those.
 
 ## Step 1: Allow shortcuts to clean
 
-In WQ Files, open **Settings** and turn on:
+In CASAWA EXTERNAL, open **Settings** and turn on:
 
 1. **Allow Shortcuts to Change Files** (off until you turn it on)
 2. **Allow Deleting** (on unless you turned it off)
@@ -26,14 +26,14 @@ Without both, the action stops with a message that names the missing setting.
 cleans, it never reads files.
 
 > [!WARNING]
-> With **Allow Shortcuts to Change Files** on, any shortcut can use WQ Files'
+> With **Allow Shortcuts to Change Files** on, any shortcut can use CASAWA EXTERNAL'
 > actions without asking each time. Only run shortcuts you made or trust.
 
 ## Step 2: Copy the bundle IDs of your apps
 
 Shortcuts names apps by their bundle ID, such as `com.burbn.instagram`.
 
-1. In WQ Files, open the **Cache Cleaner** (the **Clean** tab).
+1. In CASAWA EXTERNAL, open the **Cache Cleaner** (the **Clean** tab).
 2. Long-press an app → **Copy Bundle ID**.
 3. Paste it into a note. Repeat for every app you want cleaned, one bundle ID
    per line.
@@ -57,8 +57,8 @@ media, browsers, maps, streaming and chat apps.
 4. Add **Split Text**. It should read *Split Text by New Lines*.
 5. Add **Repeat with Each**. It should read *Repeat with each item in Split
    Text*.
-6. Inside the repeat, add WQ Files' **Clean App Caches** (search for "Clean
-   App Caches", or tap **Apps** → **WQ Files**). Tap the **App** field and
+6. Inside the repeat, add CASAWA EXTERNAL' **Clean App Caches** (search for "Clean
+   App Caches", or tap **Apps** → **CASAWA EXTERNAL**). Tap the **App** field and
    choose **Repeat Item**.
 7. Still inside the repeat, add **Add to Variable** with the variable name
    **Freed**. It adds each app's result (the bytes freed) to a list.
@@ -85,7 +85,7 @@ Format Statistics Result
 Show notification "Freed Formatted File Size"
 ```
 
-Tap **▶** to try it. WQ Files doesn't open; the notification says how much
+Tap **▶** to try it. CASAWA EXTERNAL doesn't open; the notification says how much
 space was freed.
 
 Want only one app? Then skip steps 3 to 8: add **Clean App Caches** alone,
@@ -106,7 +106,7 @@ or **App** (when you close a certain app).
 ## If something goes wrong
 
 - **"Allow Shortcuts to Change Files" or "Allow Deleting" is off:** turn it
-  on in WQ Files' Settings (Step 1).
+  on in CASAWA EXTERNAL' Settings (Step 1).
 - **"not a valid bundle identifier" or "The app container no longer
   exists":** the bundle ID has a typo or the app was deleted. Copy it again from the Cache Cleaner, or remove that line. The
   shortcut stops at the first app that fails, so one wrong line stops the
@@ -114,16 +114,16 @@ or **App** (when you close a certain app).
 - **"Some items could not be removed":** the app had files open. Close the
   app (swipe it away in the app switcher) and run the shortcut again. Files
   an app holds open are kept, as in the Cache Cleaner.
-- **The action waited and didn't run:** WQ Files was busy with a backup or
+- **The action waited and didn't run:** CASAWA EXTERNAL was busy with a backup or
   restore for more than 20 seconds. Run the shortcut again later.
 - **Nothing seems freed:** the app's cache was already empty, or the app
   keeps its cache somewhere else (some apps use an App Group). The Cache
   Cleaner shows what each app's cache holds.
 
-Every run writes a line starting with `shortcut:` to the **Log** in WQ Files,
+Every run writes a line starting with `shortcut:` to the **Log** in CASAWA EXTERNAL,
 with the app and the result. Send the Log in an
 [issue](https://github.com/kolbicz/WQFiles/issues) if a run fails and you
 can't tell why.
 
-The other WQ Files actions are listed in the
+The other CASAWA EXTERNAL actions are listed in the
 [README](../README.md#shortcuts).

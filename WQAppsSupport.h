@@ -869,7 +869,7 @@ static inline WQAppsSupportCommitOutcome WQAppsSupportCommitOutcomeFor(BOOL comm
     return published ? WQAppsSupportCommitKeepAll : WQAppsSupportCommitRollBack;
 }
 
-// Whether restoring a backup empties a part the backup doesn't hold. WQ Files'
+// Whether restoring a backup empties a part the backup doesn't hold. CASAWA EXTERNAL'
 // own backups record every part the app had, so a missing part means "the app
 // had none". An imported ZIP or .adbk only says "not included".
 static inline BOOL WQAppsSupportRestorePurgesMissingPart(NSString *reason)
@@ -924,7 +924,7 @@ static inline NSString *WQAppsSupportADBKDir(NSString *top, NSString *root)
 }
 
 // The App Group folders an Apps Manager backup holds; an import leaves them
-// out (a WQ Files backup is the app's own data folder).
+// out (a CASAWA EXTERNAL backup is the app's own data folder).
 static inline NSArray<NSString *> *WQAppsSupportADBKGroups(NSString *adbkDir)
 {
     NSMutableArray *groups = [NSMutableArray new];
@@ -942,7 +942,7 @@ static inline BOOL WQAppsSupportADBKHasKeychain(NSString *adbkDir)
     return WQAppsSupportIsRegularFile([adbkDir stringByAppendingPathComponent:kWQADBKKeychain]);
 }
 
-// A WQ Files App Group backup: a Group folder next to a backup checklist.
+// A CASAWA EXTERNAL App Group backup: a Group folder next to a backup checklist.
 static inline BOOL WQAppsSupportIsGroupBackupDir(NSString *dir)
 {
     struct stat part, list;
@@ -1005,8 +1005,8 @@ static inline NSString *WQAppsSupportImportRoot(NSString *dir, NSString **error)
 }
 
 // The App Group backup inside an import: the picked folder itself, or the
-// shallowest one below it, that holds a Group folder next to a WQ Files backup
-// checklist. Only WQ Files' own group backups are taken: a group folder has
+// shallowest one below it, that holds a Group folder next to a CASAWA EXTERNAL backup
+// checklist. Only CASAWA EXTERNAL' own group backups are taken: a group folder has
 // no fixed layout to recognize anything else by.
 static inline NSString *WQAppsSupportGroupImportRoot(NSString *dir, NSString **error)
 {
@@ -1033,11 +1033,11 @@ static inline NSString *WQAppsSupportGroupImportRoot(NSString *dir, NSString **e
         }
         level = next;
     }
-    if (error) *error = WQLocalized(@"No App Group backup made by WQ Files was found in it.");
+    if (error) *error = WQLocalized(@"No App Group backup made by CASAWA EXTERNAL was found in it.");
     return nil;
 }
 
-// Every bundle ID the imported data says it belongs to: a WQ Files backup's
+// Every bundle ID the imported data says it belongs to: a CASAWA EXTERNAL backup's
 // checklist and a container's metadata file (or its unpacked stand-in), in that order, without
 // duplicates. A declaration that is present but not a valid bundle ID is
 // returned in *invalid (as text) instead; callers refuse such data.

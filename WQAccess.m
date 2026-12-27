@@ -1,6 +1,6 @@
 //
 //  WQAccess.m
-//  WQ Files
+//  CASAWA EXTERNAL
 //
 //  Sandbox extension technique: worse_query by Taj C (forcequit),
 //  https://github.com/forcequitOS/worse_query, GPL-3.0-or-later.
@@ -462,7 +462,7 @@ static void wq_log_recovery_failure(NSString *libraryPath, int error, NSString *
         last = line;
         repeats = 0;
     }
-    wq_log(@"token cache recovery failed: %@; preserved contents retained. Every folder outside WQ Files is refused until this is repaired: Settings → Reset Access Cache.", line);
+    wq_log(@"token cache recovery failed: %@; preserved contents retained. Every folder outside CASAWA EXTERNAL is refused until this is repaired: Settings → Reset Access Cache.", line);
 }
 
 static int64_t wq_query_flags_covered(NSString *target, uint64_t flags, NSString **covered)
@@ -918,7 +918,7 @@ static int64_t wq_grant_acquire(NSString *key)
     // only disables it), for existing targets (lstat above already returned
     // for missing ones) under the roots it covers, and only after worse_query
     // failed, so the success path and its timing are unchanged. This is what
-    // keeps WQ Files working on iOS 27.3, where worse_query is patched.
+    // keeps CASAWA EXTERNAL working on iOS 27.3, where worse_query is patched.
     if (handle < 0 && hotdog && !triedHotdog) {
         static dispatch_once_t announced;
         dispatch_once(&announced, ^{ wq_log(@"grant: worse_query refused a reachable path; trying hotd0g"); });
@@ -1296,7 +1296,7 @@ void wq_probe_extended_scopes(NSArray<NSString *> *extraTargets)
         // Stage 2: the iOS 27.3+ App Group root swap. The legacy probes above
         // fail there (the Caches symlink is canonicalized away), so this is
         // the only route that can reach a system group's Caches on 27.3+. It
-        // briefly replaces WQ Files' own group root, so it never runs under
+        // briefly replaces CASAWA EXTERNAL' own group root, so it never runs under
         // LiveContainer (whose active group must not be swapped) and recovers
         // any interrupted earlier run first.
         if (os.majorVersion == 27 && os.minorVersion >= 3) {
@@ -1378,7 +1378,7 @@ BOOL wq_is_backup_storage_path(NSString *path)
     return NO;
 }
 
-// A folder that holds backup storage (WQ Files' own Documents, its
+// A folder that holds backup storage (CASAWA EXTERNAL' own Documents, its
 // container): renaming or moving it would take Backups and Recently Deleted
 // out of the app's reach and out of their protection.
 static BOOL wq_holds_backup_storage(NSString *path)
@@ -2426,7 +2426,7 @@ NSString *wq_permission_hint(NSString *path, BOOL forWriting)
     uid_t me = getuid();
     if (wq_stat_allows(&st, forWriting ? 2 : 4)) return nil;   // w / r
     NSString *owner = st.st_uid == 0 ? @"root" : [NSString stringWithFormat:@"uid %d", (int)st.st_uid];
-    return WQLocalizedFormat(@"This file belongs to %@ (mode %o) and only its owner may %@ it. WQ Files reaches the folder, but runs as mobile (uid %d), so no app can %@ this file.",
+    return WQLocalizedFormat(@"This file belongs to %@ (mode %o) and only its owner may %@ it. CASAWA EXTERNAL reaches the folder, but runs as mobile (uid %d), so no app can %@ this file.",
             owner, st.st_mode & 07777, forWriting ? WQLocalized(@"change") : WQLocalized(@"read"), (int)me, forWriting ? WQLocalized(@"change") : WQLocalized(@"open"));
 }
 
@@ -4455,7 +4455,7 @@ static BOOL wq_fsgetpath_sees_others(fsid_t fsid, int64_t maxInode, double *idsP
             [areas addObject:wq_sample_area(path)];
         }
     }
-    wq_log(@"scan: fsgetpath sample: %lu of %lu ids resolve, %lu outside WQ Files (ids up to %lld, %.1f s)",
+    wq_log(@"scan: fsgetpath sample: %lu of %lu ids resolve, %lu outside CASAWA EXTERNAL (ids up to %lld, %.1f s)",
            (unsigned long)resolved, (unsigned long)sampled, (unsigned long)foreign, (long long)maxInode,
            CFAbsoluteTimeGetCurrent() - started);
     if (areas.count) {
@@ -4797,12 +4797,12 @@ inodeScan:;
     if (cache && ![known[0] count]) {
         wq_log(@"scan: none of the remembered app containers resolve anymore (%lu dropped); checking whether ids still resolve", (unsigned long)dropped);
         if (!wq_fsgetpath_sees_others(fsid, maxInode, &sampleRate)) {
-            wq_log(@"scan: on this iOS version fsgetpath only resolves WQ Files' own files, so containers can't be found by scanning");
+            wq_log(@"scan: on this iOS version fsgetpath only resolves CASAWA EXTERNAL' own files, so containers can't be found by scanning");
             return nil;
         }
     }
     if (!cache && !wq_fsgetpath_sees_others(fsid, maxInode, &sampleRate)) {
-        wq_log(@"scan: on this iOS version fsgetpath only resolves WQ Files' own files, so containers can't be found by scanning");
+        wq_log(@"scan: on this iOS version fsgetpath only resolves CASAWA EXTERNAL' own files, so containers can't be found by scanning");
         return nil;
     }
     WQScanCancellation *stop = nil;

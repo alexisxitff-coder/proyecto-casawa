@@ -1,6 +1,6 @@
 //
 //  WQEditing.h
-//  WQ Files
+//  CASAWA EXTERNAL
 //
 //  GPL-3.0-or-later.
 //

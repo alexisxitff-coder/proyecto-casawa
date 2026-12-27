@@ -1,6 +1,6 @@
 //
 //  WQWindowsTests.m
-//  WQ Files regression tests: the Home tab's windows (#121).
+//  CASAWA EXTERNAL regression tests: the Home tab's windows (#121).
 //
 #import <Foundation/Foundation.h>
 #import "WQWindows.h"

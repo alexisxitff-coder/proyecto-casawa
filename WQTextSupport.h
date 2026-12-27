@@ -1,6 +1,6 @@
 //
 //  WQTextSupport.h
-//  WQ Files
+//  CASAWA EXTERNAL
 //
 //  Pure text helpers (no UIKit), so they can be tested.
 //

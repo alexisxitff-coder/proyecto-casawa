@@ -19,9 +19,9 @@ App names and icons now work on the iOS 27.3 release. You can choose how far a s
 
 ## Fixed
 
-- **iOS 27.3 release:** iOS 27.3 (24C69) stores app records in a new layout. Apps showed no names, install state or icons, and folders under Data showed only their UUIDs. WQ Files now reads the new layout.
+- **iOS 27.3 release:** iOS 27.3 (24C69) stores app records in a new layout. Apps showed no names, install state or icons, and folders under Data showed only their UUIDs. CASAWA EXTERNAL now reads the new layout.
 - **Delete failed where Rename worked:** on iOS 27, deleting some files, for example under /private/var/mobile/Library, failed with "Operation not permitted" even though hotd0g could open the folder. Delete now requests access to the folder and tries again, as Rename and Move already did. This includes files inside a folder that is being deleted.
-- **App icons missing in the app switcher:** after WQ Files went to the background, its preview in the app switcher showed gray tiles, and the icons in Apps took a moment to reappear. Icons now stay loaded until iOS runs low on memory.
+- **App icons missing in the app switcher:** after CASAWA EXTERNAL went to the background, its preview in the app switcher showed gray tiles, and the icons in Apps took a moment to reappear. Icons now stay loaded until iOS runs low on memory.
 - **Apps menu jumped during a scan (#114):** while Apps measured sizes, an app's menu could jump as rows were re-sorted. It now stays at the row you tapped.
 - **Gap above the Apps list:** on iOS 26 and 27, the line above the list was drawn as a band that covered the device line and left a blank gap, with no app count after a scan. It now sits right below the device line and scrolls with the list, as in the Cache Cleaner.
 - **Quick Check jumped at launch:** during the access check at launch, the Quick Check card briefly took two lines and resized. Its title now stays the same, and the arrow turns while it checks (iOS 18+).

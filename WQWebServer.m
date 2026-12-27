@@ -1,6 +1,6 @@
 //
 //  WQWebServer.m
-//  WQ Files
+//  CASAWA EXTERNAL
 //
 //  One request per connection (Connection: close), GET, HEAD and PUT, HTTP
 //  Basic auth on every request. Routes:
@@ -505,7 +505,7 @@ static NSString *WQWebRealPath(NSString *path)
     if (attempt && blockedFor > 0) {
         // Not even looked at: a guess made now must not learn whether it was right.
         [self respond:fd status:429 type:@"text/plain; charset=utf-8"
-                 body:[WQLocalized(@"WQ Files: password required.") dataUsingEncoding:NSUTF8StringEncoding]
+                 body:[WQLocalized(@"CASAWA EXTERNAL: password required.") dataUsingEncoding:NSUTF8StringEncoding]
                  head:isHead extra:@{@"Retry-After": [NSString stringWithFormat:@"%.0f", ceil(blockedFor)]}];
         return;
     }
@@ -543,8 +543,8 @@ static NSString *WQWebRealPath(NSString *path)
     if (!authorized) {
         if (attempt) usleep(800000);   // slows down guessing
         [self respond:fd status:401 type:@"text/plain; charset=utf-8"
-                 body:[WQLocalized(@"WQ Files: password required.") dataUsingEncoding:NSUTF8StringEncoding]
-                 head:isHead extra:@{@"WWW-Authenticate": @"Basic realm=\"WQ Files\", charset=\"UTF-8\""}];
+                 body:[WQLocalized(@"CASAWA EXTERNAL: password required.") dataUsingEncoding:NSUTF8StringEncoding]
+                 head:isHead extra:@{@"WWW-Authenticate": @"Basic realm=\"CASAWA EXTERNAL\", charset=\"UTF-8\""}];
         return;
     }
     if ([method isEqualToString:@"PUT"]) {
@@ -1003,7 +1003,7 @@ static NSString *WQWebDisposition(NSString *kind, NSString *name)
     if (file < 0 || fstat(file, &st) != 0 || !S_ISREG(st.st_mode) || st.st_dev != expected->st_dev ||
         st.st_ino != expected->st_ino || ![self isInsideShared:file]) {
         if (file >= 0) close(file);
-        [self respondError:fd status:403 message:WQLocalized(@"WQ Files can't open this file.") head:head];
+        [self respondError:fd status:403 message:WQLocalized(@"CASAWA EXTERNAL can't open this file.") head:head];
         return;
     }
     unsigned long long size = (unsigned long long)st.st_size, start = 0, last = size ? size - 1 : 0;
@@ -1372,7 +1372,7 @@ static NSString *WQWebTone(WQWebItem *item)
         attributes = [NSString stringWithFormat:@" data-upload=\"%@\" data-uploading=\"%@\" data-done=\"%@\" data-failed=\"%@\" data-lost=\"%@\"",
                       WQWebHTMLEscape(uploadBase), WQWebHTMLEscape(WQLocalized(@"Uploading %@…")),
                       WQWebHTMLEscape(WQLocalized(@"Uploaded.")), WQWebHTMLEscape(WQLocalized(@"Upload failed: %@")),
-                      WQWebHTMLEscape(WQLocalized(@"Upload failed: the connection was lost. Keep WQ Files open and on screen until the upload finishes."))];
+                      WQWebHTMLEscape(WQLocalized(@"Upload failed: the connection was lost. Keep CASAWA EXTERNAL open and on screen until the upload finishes."))];
         if (self.replaceExisting) attributes = [attributes stringByAppendingString:@" data-replace=\"1\""];
         script = @"<script src=\"/app.js\"></script>";
     }
@@ -1382,7 +1382,7 @@ static NSString *WQWebTone(WQWebItem *item)
     return [NSString stringWithFormat:
         @"<!doctype html><html lang=\"%@\" dir=\"%@\"><head><meta charset=\"utf-8\">"
         "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><meta name=\"robots\" content=\"noindex\">"
-        "<title>%@ · WQ Files</title><style>%@</style></head><body%@><div class=\"wrap\">"
+        "<title>%@ · CASAWA EXTERNAL</title><style>%@</style></head><body%@><div class=\"wrap\">"
         "<div class=\"top\"><div class=\"brand\">WQ FILES · %@</div></div>%@</div>%@</body></html>",
         WQWebHTMLEscape(language), direction, WQWebHTMLEscape(title), [self styleSheet], attributes,
         WQWebHTMLEscape(WQLocalized(self.allowUploads ? @"Uploads on" : @"Read-only").uppercaseString), body, script];
@@ -1427,7 +1427,7 @@ static NSString *WQWebTone(WQWebItem *item)
     }
     [body appendString:@"<div class=\"list\">"];
     if (!items) {
-        [body appendFormat:@"<div class=\"empty\">%@</div>", WQWebHTMLEscape(WQLocalized(@"WQ Files can't open this folder."))];
+        [body appendFormat:@"<div class=\"empty\">%@</div>", WQWebHTMLEscape(WQLocalized(@"CASAWA EXTERNAL can't open this folder."))];
     } else if (!items.count) {
         [body appendFormat:@"<div class=\"empty\">%@</div>", WQWebHTMLEscape(WQLocalized(@"This folder is empty."))];
     }
@@ -1553,7 +1553,7 @@ static NSString *WQWebTone(WQWebItem *item)
             [weakSelf stopForBackground];
         }];
         if (_finishTask != UIBackgroundTaskInvalid) {
-            wq_log(@"wifi sharing: WQ Files went to the background during an upload; letting it finish");
+            wq_log(@"wifi sharing: CASAWA EXTERNAL went to the background during an upload; letting it finish");
             _finishTimer = [NSTimer scheduledTimerWithTimeInterval:0.5 repeats:YES block:^(NSTimer *timer) {
                 typeof(self) me = weakSelf;
                 if (!me) { [timer invalidate]; return; }
@@ -1571,8 +1571,8 @@ static NSString *WQWebTone(WQWebItem *item)
     BOOL cut = _server.activeUploads > 0;
     if (cut) wq_log(@"wifi sharing: background time ran out with an upload still running");
     [self stopSharing];
-    _problem = WQLocalized(cut ? @"Sharing stopped because WQ Files went to the background. An upload that was still running did not finish."
-                               : @"Sharing stopped because WQ Files went to the background.");
+    _problem = WQLocalized(cut ? @"Sharing stopped because CASAWA EXTERNAL went to the background. An upload that was still running did not finish."
+                               : @"Sharing stopped because CASAWA EXTERNAL went to the background.");
     [self.tableView reloadData];
 }
 
@@ -1680,7 +1680,7 @@ static NSString *WQWebTone(WQWebItem *item)
 {
     if (section != 2) return nil;
     NSString *text = [NSString stringWithFormat:@"%@ %@",
-        WQLocalized(@"Open the address in a browser on a computer or phone on the same Wi-Fi and sign in with the user and password. Files can be opened and downloaded. Sharing stops when you close this screen or leave WQ Files."),
+        WQLocalized(@"Open the address in a browser on a computer or phone on the same Wi-Fi and sign in with the user and password. Files can be opened and downloaded. Sharing stops when you close this screen or leave CASAWA EXTERNAL."),
         WQLocalized(wq_sharing_password() ? @"The password is the one set in Settings → Sharing Password."
                                           : @"The password changes each time; set a fixed one in Settings → Sharing Password.")];
     text = [text stringByAppendingFormat:@"\n\n%@", WQLocalized(@"The connection is not encrypted: others on the same network can read the password and the files. Share only on a network you trust.")];

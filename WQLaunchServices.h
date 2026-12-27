@@ -1,6 +1,6 @@
 //
 //  WQLaunchServices.h
-//  WQ Files
+//  CASAWA EXTERNAL
 //
 
 #import <Foundation/Foundation.h>
@@ -25,7 +25,7 @@ void wq_load_display_names(void);
 // right away instead of waiting a day.
 void wq_display_names_reset_miss(void);
 // YES when the system gave a name for bundleID (the database, or
-// LaunchServices itself), not only WQ Files' built-in names for Apple apps.
+// LaunchServices itself), not only CASAWA EXTERNAL' built-in names for Apple apps.
 BOOL wq_display_name_from_system(NSString *bundleID);
 // Every app and extension data container the LaunchServices database lists,
 // read from storeHint (remembered when it parses) or the remembered location.

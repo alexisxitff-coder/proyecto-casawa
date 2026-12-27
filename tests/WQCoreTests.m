@@ -1,6 +1,6 @@
 //
 //  WQCoreTests.m
-//  WQ Files regression tests
+//  CASAWA EXTERNAL regression tests
 //
 
 #import <Foundation/Foundation.h>

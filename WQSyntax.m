@@ -1,6 +1,6 @@
 //
 //  WQSyntax.m
-//  WQ Files
+//  CASAWA EXTERNAL
 //
 
 #import "WQSyntax.h"

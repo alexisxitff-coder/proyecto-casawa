@@ -1,6 +1,6 @@
 //
 //  WQThemeNaming.h
-//  WQ Files
+//  CASAWA EXTERNAL
 //
 //  How an imported theme's name becomes its file name (identifier). Portable:
 //  shared by WQTheme.m and its regression tests.

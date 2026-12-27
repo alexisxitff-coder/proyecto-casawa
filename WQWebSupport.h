@@ -1,6 +1,6 @@
 //
 //  WQWebSupport.h
-//  WQ Files
+//  CASAWA EXTERNAL
 //
 //  Foundation-only helpers of the Wi-Fi sharing server: request paths, upload
 //  names, HTML escaping and strict number parsing. Kept apart from the UIKit

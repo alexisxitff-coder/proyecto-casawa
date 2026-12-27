@@ -1,6 +1,6 @@
 //
 //  WQTheme.m
-//  WQ Files
+//  CASAWA EXTERNAL
 //
 
 #import "WQTheme.h"
@@ -373,7 +373,7 @@ void wq_import_theme_url(UIViewController *host, NSURL *url)
 {
     NSString *error = nil;
     WQTheme *theme = wq_install_theme(url, &error);
-    // No screen in front yet (the file was opened while WQ Files wasn't
+    // No screen in front yet (the file was opened while CASAWA EXTERNAL wasn't
     // running): the message waits for one instead of being dropped.
     NSString *title = theme ? @"Theme Installed" : @"Not a Theme";
     NSString *message = theme ? WQVerbatim(WQLocalizedFormat(@"“%@” is now the active theme. Change it in Settings → Theme.", theme.name))
@@ -449,7 +449,7 @@ typedef NS_ENUM(NSInteger, WQThemeSection) { WQThemeSectionThemes, WQThemeSectio
     if (section == WQThemeSectionPlain)
         return [NSString stringWithFormat:@"%@\n\n%@", WQLocalized(@"Plain Background: a plain black (or white) background instead of the colored one."),
                 WQLocalized(@"Colored Cards: the cards on the start screen take on the color of their icon, or the one color picked under Card Color.")];
-    return WQLocalized(@"A theme is a small .wqtheme file (JSON) with colors for dark and light mode. Export Current Colors gives you one to start from; the format is described in the README on GitHub. Open a .wqtheme file with WQ Files to install it.");
+    return WQLocalized(@"A theme is a small .wqtheme file (JSON) with colors for dark and light mode. Export Current Colors gives you one to start from; the format is described in the README on GitHub. Open a .wqtheme file with CASAWA EXTERNAL to install it.");
 }
 
 - (NSString *)themeIDAtRow:(NSInteger)row

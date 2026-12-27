@@ -1,12 +1,12 @@
 # Worse Query Files
 
-**WQ Files** is a file browser, app data manager and cache cleaner for iOS 15
+**CASAWA EXTERNAL** is a file browser, app data manager and cache cleaner for iOS 15
 and later. On iOS 26 and 27 it is built on worse_query; on iOS 15, 16, 17 and 18, and
 on iOS 27.3 beta 2 or later, it uses **hotd0g** instead. Both are sandbox
 escapes: no jailbreak and no kernel exploit. See [Access routes](#access-routes).
 
 > [!WARNING]
-> **Apple patched worse_query in iOS 27.3 beta 2** (build 24C5049d). WQ Files
+> **Apple patched worse_query in iOS 27.3 beta 2** (build 24C5049d). CASAWA EXTERNAL
 > falls back to hotd0g there, on iOS 15 to 18, and wherever the signature has
 > no App Group. hotd0g needs no special entitlement (tested with a free
 > certificate on iOS 15.8.8, 16, 17, 18 and iPadOS 27.0.1, and with paid
@@ -14,17 +14,17 @@ escapes: no jailbreak and no kernel exploit. See [Access routes](#access-routes)
 > later it needs a FileProvider carrier (iOS 15/16/17 don't). See
 > [Signing: hotd0g](#signing-hotd0g-ios-161718).
 
-<p align="center"><img src="screenshots/ipad-home.webp" width="520" alt="WQ Files home screen on iPad"></p>
+<p align="center"><img src="screenshots/ipad-home.webp" width="520" alt="CASAWA EXTERNAL home screen on iPad"></p>
 
 **iOS 26 (26.0 to 26.7.3):** supported since 0.7; tested on 26.7.1. worse_query reaches the app, extension, daemon and app group
-containers there, but not System Data or the system groups, so WQ Files hides
+containers there, but not System Data or the system groups, so CASAWA EXTERNAL hides
 those two and the Cache Cleaner has no crash-log section. A full inode scan
 would take most of an hour on iOS 26, so App Data, Extension Data and App
 Groups are listed from the LaunchServices database instead (found once and
 remembered). Internal Daemons aren't in that database: the first scan for them
 takes long, later ones only check new files. Apps, backups, restores, clearing
 app data, the Cache Cleaner and the file browser work as on iOS 27. App icons
-don't: iOS 26 hands WQ Files only placeholder icons and doesn't let it read
+don't: iOS 26 hands CASAWA EXTERNAL only placeholder icons and doesn't let it read
 other apps' bundles, so apps show a placeholder (see App Store Icons below).
 
 **iOS 16, 17 and 18:** supported through hotd0g, which reaches
@@ -51,8 +51,8 @@ their own Back button so they can ask about unsaved changes; swiping back
 doesn't ask. Crash Logs can't be read there: hotd0g's grant for
 `Library/Logs/CrashReporter` is refused. iOS 14 and older are not supported.
 
-WQ Files is available in 44 languages (see [Translations](#translations)). It follows
-the device language; **Language** in WQ Files' Settings picks another, used
+CASAWA EXTERNAL is available in 44 languages (see [Translations](#translations)). It follows
+the device language; **Language** in CASAWA EXTERNAL' Settings picks another, used
 from the next start.
 
 ## Tested devices
@@ -74,7 +74,7 @@ Tested by the maintainer on:
 
 hotd0g was tested with a free certificate, and with TrollStore Lite using
 WQFiles-trollstore.tipa (WQFiles.ipa has no application-identifier, which
-hotd0g needs at least on iOS 16 and 17). Users have also reported WQ Files
+hotd0g needs at least on iOS 16 and 17). Users have also reported CASAWA EXTERNAL
 working on iOS 26.5, 26.7.3, 27.2 and 27.3 beta 1, and with hotd0g on 27.3
 and 27.3.1 (iPhone 13 mini, inside LiveContainer, [#120](https://github.com/kolbicz/WQFiles/issues/120))
 and 27.4 beta 1. On iOS 27.3 beta 2 or later,
@@ -85,7 +85,7 @@ Works on a device or iOS version not listed here? Open an issue with the Log
 (Settings → Log → Share).
 
 **Not supported:** iOS 14 and older. Neither worse_query nor hotd0g is used
-there, and WQ Files shows a notice instead of scanning.
+there, and CASAWA EXTERNAL shows a notice instead of scanning.
 
 ## What it opens
 
@@ -96,7 +96,7 @@ there, and WQ Files shows a notice instead of scanning.
 - **App Bundles**: each installed app's bundle container
   (`/var/containers/Bundle/Application`) with its `.app`, labeled with the
   app's name; also from Apps: long-press an app → **Open App Bundle**. Shown
-  only where iOS lets WQ Files open these folders (the startup check tries;
+  only where iOS lets CASAWA EXTERNAL open these folders (the startup check tries;
   iOS 26 and 27.0.1 don't).
 - **System Data**: `/var/containers/Data/System` (listing only; its contents
   are owned by root).
@@ -116,18 +116,18 @@ which lists every installed app's and extension's containers. It is found once
 (among the newest files, usually within seconds) and remembered. Internal
 Daemons, and the app folders when the database can't be read, need a scan of
 every file id (`fsgetpath`, the way KAMUI does it): minutes on a well-used
-device the first time, so WQ Files asks before it starts and shows a scan
+device the first time, so CASAWA EXTERNAL asks before it starts and shows a scan
 window; later scans only check new files.
 
 With hotd0g (iOS 15 to 18, and patched iOS 27.3+) the parents are ordinary
 folders once granted, so they are listed directly and no full scan is asked
-for. If hotd0g can't reach them (for example a missing carrier), WQ Files
+for. If hotd0g can't reach them (for example a missing carrier), CASAWA EXTERNAL
 says why in the Log and in the Apps screen instead of starting a scan that
 could not open what it found.
 
 ## Access routes
 
-WQ Files can reach other apps' folders through two independent sandbox
+CASAWA EXTERNAL can reach other apps' folders through two independent sandbox
 escapes. **Settings → Troubleshooting → Access Route** picks which one is
 used; the Log shows the choice.
 
@@ -154,7 +154,7 @@ changed nothing; on iOS 16.4.1 a build with no entitlements at all connected.
 
 The service itself can stop working: it isn't running (error 4097, seen on
 iOS 16.5), or it got stuck after many folders were opened and refuses even
-WQ Files' own folder (EPERM, seen on iOS 15.8.8 after several launches). The
+CASAWA EXTERNAL' own folder (EPERM, seen on iOS 15.8.8 after several launches). The
 Log then says `hotdog: the Siri Shortcuts service isn't working`, and the
 startup check and the container lists say to restart the device, which
 restarts the service.
@@ -169,7 +169,7 @@ hotd0g's two primitives (PhotosFileProvider path traversal and LocalStorage
 | `/private/var/mobile` | yes | the mobile home itself; Documents, tmp and anything else mobile-owned |
 | `/private/var/mobile/Containers` | yes | app data, extension data, internal daemons, app groups |
 | `/private/var/mobile/Media` | yes | DCIM, PhotoData, Books, downloads |
-| `/private/var/mobile/Library` | iOS 27 only (refused on iOS 15 to 18); from iOS 27.2, `Caches` and `Preferences` refuse their own grant, so WQ Files opens them with the grant for Library; a few files there stay read-only, such as `com.apple.springboard.plist` ([#101](https://github.com/kolbicz/WQFiles/issues/101)) | Mail, Messages, Safari, Notes, Preferences, caches, Mobile Documents |
+| `/private/var/mobile/Library` | iOS 27 only (refused on iOS 15 to 18); from iOS 27.2, `Caches` and `Preferences` refuse their own grant, so CASAWA EXTERNAL opens them with the grant for Library; a few files there stay read-only, such as `com.apple.springboard.plist` ([#101](https://github.com/kolbicz/WQFiles/issues/101)) | Mail, Messages, Safari, Notes, Preferences, caches, Mobile Documents |
 | `/private/var/containers/Bundle/Application` | **no** | app bundles (`Info.plist`, `Assets.car`, icon PNGs) |
 | `/private/var/containers/Data/System` | **no** | System Data |
 | `/private/var/containers/Shared/SystemGroup` | **no** | system groups, including lsd's icon cache |
@@ -181,7 +181,7 @@ data and live Health data. The Photos traversal can reach `Library` because it
 is under the mobile home; it cannot climb past `/private/var/mobile` into
 `/private/var/containers`.
 
-**App icons therefore cannot come from the app bundles here.** WQ Files tries
+**App icons therefore cannot come from the app bundles here.** CASAWA EXTERNAL tries
 the system's icon API and LaunchServices' `iconDataForVariant:` first, then
 the bundle. On iOS 15, 16 and 17 the system answers, so apps show their own icons;
 on releases that refuse those, use **App Store Icons** for App
@@ -203,7 +203,7 @@ their parents are outside this reach.
 | [Files](#files) | Browse, edit, move, compress and share files in any app's data |
 | [Viewers and editors](#viewers-and-editors) | Plist, hex, SQLite, media, text and images |
 | [Wi-Fi Sharing](#wi-fi-sharing) | A folder as a web page for a browser on the same Wi-Fi |
-| [Log](#log) | What WQ Files changed, its errors and crash reports |
+| [Log](#log) | What CASAWA EXTERNAL changed, its errors and crash reports |
 | [Settings](#settings) | Switches for deleting, Shortcuts, sizes, updates and the design |
 
 ### Apps
@@ -224,7 +224,7 @@ state can be read). Long-press an app to copy its bundle ID or container path.
     **Keep Data Before Restore** in [Settings](#settings)). It leaves the
     current `tmp` alone.
   - If the app keeps writing and no clean copy can be made after three tries,
-    nothing is changed and WQ Files asks: try again with the app closed, or
+    nothing is changed and CASAWA EXTERNAL asks: try again with the app closed, or
     **Restore Anyway** with a copy taken as it is. A file being written at
     that moment may then be incomplete; the copy is labelled "taken while the
     app was writing".
@@ -252,7 +252,7 @@ no automatic rescan.
 
 - A scan keeps running when you switch tabs or leave the screen. **Pause
   Scan** keeps the progress; **Resume Scan** continues it.
-- When iOS sends WQ Files to the background, the scan pauses and continues on
+- When iOS sends CASAWA EXTERNAL to the background, the scan pauses and continues on
   return. If iOS ended the app, opening the screen again resumes the scan
   from its last checkpoint (saved about once a second), not from the start.
   An explicitly paused scan stays paused.
@@ -283,11 +283,11 @@ the groups whose names match it, with their sizes.
   it like an app backup. Group backups are kept in **App Backups** under the
   group's identifier.
 - A group has its own **Import as Backup…**, which takes a group backup
-  shared from WQ Files (its ZIP or the unpacked folder), so groups can move to
+  shared from CASAWA EXTERNAL (its ZIP or the unpacked folder), so groups can move to
   another device too. An app's import refuses a group backup and says so.
 - iOS doesn't say which app a group belongs to, so the match is by name.
   Other apps from the same developer can share a group, and restoring it
-  changes it for all of them: WQ Files names the apps that probably use it and
+  changes it for all of them: CASAWA EXTERNAL names the apps that probably use it and
   asks first.
 
 ### Cache Cleaner
@@ -342,8 +342,8 @@ between them.
 - **Save to Files…** (long-press menu, or **Select** and the Share button) hands files and folders to
   the Files app as they are, without a ZIP: choose a folder on the device, in
   iCloud Drive or on a connected drive. The originals stay. The items are
-  copied into WQ Files first, so a large folder needs that much free space;
-  what can't be read, and links, are left out, and WQ Files says so.
+  copied into CASAWA EXTERNAL first, so a large folder needs that much free space;
+  what can't be read, and links, are left out, and CASAWA EXTERNAL says so.
 - After **Show in Folder**, the arrow at the top right opens the folder above;
   Back leads to the results.
 - **Move** and **Copy to Folder…** work across apps: pick the items, open the
@@ -392,13 +392,13 @@ between them.
   - **Edit** changes that copy: tap a value to change it, swipe a row to
     delete it, or run any SQL.
   - **Save** writes the copy back to the app. Force-quit the app first (WQ
-    Files can't tell whether it's running). WQ Files runs SQLite's integrity
+    Files can't tell whether it's running). CASAWA EXTERNAL runs SQLite's integrity
     check first and refuses if the app changed the database since it was
     opened; the previous database goes to Backups. The write is a transaction,
-    so the app can recover even if WQ Files is interrupted.
+    so the app can recover even if CASAWA EXTERNAL is interrupted.
 - **Media player**: audio and video (mp3, m4a, wav, mp4, mov…) play in the
-  system player. WQ Files streams the file to the player, so playback starts
-  right away; formats that can't stream this way are copied to WQ Files'
+  system player. CASAWA EXTERNAL streams the file to the player, so playback starts
+  right away; formats that can't stream this way are copied to CASAWA EXTERNAL'
   temporary folder first. Videos open in full screen; ✕ or a swipe down closes
   them, and pinching fills the screen.
 - **Images** open in full screen. Pinch or double-tap to zoom, tap once for the
@@ -422,7 +422,7 @@ any browser on the same Wi-Fi (address and QR code on screen).
   nothing is deleted.
 - Password protected: user `wq`, a new random password each time, or a fixed
   one in **Settings → Sharing Password** (kept in the keychain).
-- It stops when you close the screen or leave WQ Files. The page follows the
+- It stops when you close the screen or leave CASAWA EXTERNAL. The page follows the
   design and theme.
 
 > [!CAUTION]
@@ -432,7 +432,7 @@ any browser on the same Wi-Fi (address and QR code on screen).
 ### Log
 
 File writes, backups, deletions, restores and errors the app handled, plus
-the App Group it received. If WQ Files crashed, the next start says so and
+the App Group it received. If CASAWA EXTERNAL crashed, the next start says so and
 adds a crash report to the Log: the exception or signal, the stack, and for an
 exception the last Log lines before it. Nothing is sent anywhere; share the
 Log in an issue if you want the cause looked at.
@@ -448,8 +448,8 @@ Log in an issue if you want the cause looked at.
 | **Show Item Counts** | Off | Folders show how many items they hold. Every subfolder is listed for this, which slows down folders with many subfolders. |
 | **Show Folder Sizes** | Off | Folders, App Data included, show their size, measured in the background with the rows on screen first. Kept for ten minutes; pull down to measure again. Sorting by size uses them once every folder is measured. |
 | **Keep Data Before Restore** | On | Restoring an app or file backup first backs up what's there now, so a failed restore can be undone. Off: that backup is deleted once the restore succeeded. |
-| **Reopen Last Folder** | Off (on for installations from before 0.9.72) | WQ Files starts in the folder you were in, once the startup check has passed. |
-| **Check for Updates** | On | At most twice a day, downloads the public `source.json` from this repository and shows a note on the start screen when a newer version is out. Tapping it opens the release page. On a TrollStore install it offers the release's `WQFiles-trollstore.tipa` instead: **Install with TrollStore** (needs URL Scheme turned on in TrollStore's settings, or iOS opens Magnifier) or **Download in Browser** (TrollStore Lite: always the download). This is the only connection WQ Files makes itself (Wi-Fi Sharing only listens while its screen is open); nothing about the device or its data is sent. Off: WQ Files stays fully offline. |
+| **Reopen Last Folder** | Off (on for installations from before 0.9.72) | CASAWA EXTERNAL starts in the folder you were in, once the startup check has passed. |
+| **Check for Updates** | On | At most twice a day, downloads the public `source.json` from this repository and shows a note on the start screen when a newer version is out. Tapping it opens the release page. On a TrollStore install it offers the release's `WQFiles-trollstore.tipa` instead: **Install with TrollStore** (needs URL Scheme turned on in TrollStore's settings, or iOS opens Magnifier) or **Download in Browser** (TrollStore Lite: always the download). This is the only connection CASAWA EXTERNAL makes itself (Wi-Fi Sharing only listens while its screen is open); nothing about the device or its data is sent. Off: CASAWA EXTERNAL stays fully offline. |
 | **New Design** | On | The start screen with container cards and Home, Apps, Clean and Backups tabs; Settings opens from the gear. Off: the classic design, one list with Containers, Tools and Settings. Takes effect right away. |
 | **App Store Icons** | Off | Fetches app icons from Apple; see [App names and icons](#app-names-and-icons). |
 
@@ -460,7 +460,7 @@ App names come from LaunchServices' own database, read from lsd's container
 only have localized names use a built-in table. Apple services without an icon
 get a symbol tile.
 
-iOS often doesn't let WQ Files read other apps' icons (neither worse_query nor
+iOS often doesn't let CASAWA EXTERNAL read other apps' icons (neither worse_query nor
 hotd0g reaches the app bundles), so they show a neutral placeholder. **Settings → App Store Icons** fetches them from Apple's public
 App Store lookup instead: one request per 50 apps, in your region's store and
 then the US store. This sends the bundle IDs of your apps and your region to
@@ -477,8 +477,8 @@ source, stays when App Store Icons is turned off, and **Reset Icon** removes it.
 
 ## Shortcuts
 
-WQ Files adds thirteen actions to the Shortcuts app, for shortcuts and automations.
-They run without opening WQ Files. They need iOS 16 or later.
+CASAWA EXTERNAL adds thirteen actions to the Shortcuts app, for shortcuts and automations.
+They run without opening CASAWA EXTERNAL. They need iOS 16 or later.
 
 **Step by step:** [Clean caches with Shortcuts](docs/clean-caches-with-shortcuts.md)
 builds a shortcut that cleans the apps you choose, by tap or every night.
@@ -508,10 +508,10 @@ builds a shortcut that cleans the apps you choose, by tap or every night.
   Shortcuts to Change Files**; Delete, Clean App Caches and Clean All App
   Caches also need **Allow Deleting**. **Copy** and **Move** need both switches, because they can take a
   file out of an app's data. Both switches are off until you turn them on.
-- No changing action works inside WQ Files' own container, except its
+- No changing action works inside CASAWA EXTERNAL' own container, except its
   Documents folder, where the backups are.
 - With a switch on, a shortcut or automation reads or changes files without
-  opening WQ Files and without asking. A shortcut that can read files can also
+  opening CASAWA EXTERNAL and without asking. A shortcut that can read files can also
   send them anywhere, such as an app's login data to a website, so turn the
   switches on only if you run shortcuts you trust. Up to 0.9.40, reading was
   always allowed ([#85](https://github.com/kolbicz/WQFiles/issues/85)).
@@ -519,29 +519,29 @@ builds a shortcut that cleans the apps you choose, by tap or every night.
   replaced file is kept in Backups, Copy and Save File give "Name 2" for a
   name that is taken, and Move, Rename and New Folder refuse it. Container
   roots, the photo and music library folders (see [Safety](#safety)) and
-  WQ Files' own backup storage can't be deleted, moved or renamed.
-- An action that had to wait more than 20 seconds because WQ Files was busy
+  CASAWA EXTERNAL' own backup storage can't be deleted, moved or renamed.
+- An action that had to wait more than 20 seconds because CASAWA EXTERNAL was busy
   (a backup or restore) is not run; run the shortcut again.
 - **Restore App Backup** replaces the data of an app or App Group without
   asking, so use it with care: the current data is backed up first and put back
   if anything fails, as in the app. It takes a backup folder from **List App
   Backups** or a Back Up action, and refuses a backup that is unverified or was
-  changed after it was made; restore those in WQ Files, which asks first.
+  changed after it was made; restore those in CASAWA EXTERNAL, which asks first.
 - Every action writes a line starting with `shortcut:` to the **Log**.
 
 ## Custom inspectors
 
 Small JavaScript programs that show a file's contents your way ([#45](https://github.com/kolbicz/WQFiles/issues/45)).
-WQ Files ships only the runtime; the inspectors are yours. Long-press a file →
+CASAWA EXTERNAL ships only the runtime; the inspectors are yours. Long-press a file →
 **Open As → Custom Inspector…**. When one inspector matches the file's
 extension it opens directly, otherwise you pick one.
 
-**Installing:** open a `.zip` holding an inspector with WQ Files (share sheet,
-AirDrop or the Files app → Share → WQ Files): it is checked and installed,
+**Installing:** open a `.zip` holding an inspector with CASAWA EXTERNAL (share sheet,
+AirDrop or the Files app → Share → CASAWA EXTERNAL): it is checked and installed,
 and installing one with the same name again updates it. Or copy the folder
-into WQ Files' **Inspectors** folder yourself: **Settings → Inspectors** (in
+into CASAWA EXTERNAL' **Inspectors** folder yourself: **Settings → Inspectors** (in
 the classic design under Tools) opens it, with Import Folder / Import Files in
-its ⋯ menu, and the Files app shows it under On My iPhone → WQ Files. One
+its ⋯ menu, and the Files app shows it under On My iPhone → CASAWA EXTERNAL. One
 folder per inspector:
 
 ```
@@ -588,9 +588,9 @@ shown in place of the result. Two examples are in
 
 ## Themes
 
-**Settings → Theme → Home** picks the start screen's layout: **Default** (glass cards), **Flow** (solid cards with wave lines; the default for new installations) or **Minimal**. An update keeps the layout that was in use. **Settings → Theme** also sets the colors of the new design: **Default**, **Custom Color** (pick one color, WQ Files derives the rest) or a theme you import. **Plain Background** works with all of them, and **Colored Cards** (on by default) tints the start screen's cards in the color of their icon. A theme also colors the Wi-Fi Sharing page.
+**Settings → Theme → Home** picks the start screen's layout: **Default** (glass cards), **Flow** (solid cards with wave lines; the default for new installations) or **Minimal**. An update keeps the layout that was in use. **Settings → Theme** also sets the colors of the new design: **Default**, **Custom Color** (pick one color, CASAWA EXTERNAL derives the rest) or a theme you import. **Plain Background** works with all of them, and **Colored Cards** (on by default) tints the start screen's cards in the color of their icon. A theme also colors the Wi-Fi Sharing page.
 
-A theme is a small JSON file with the extension `.wqtheme`. Open one with WQ Files (share sheet or Files app) or use **Import Theme…**; **Export Current Colors…** writes the colors you use now as a starting point. WQ Files comes with the two themes in [`themes/`](themes) (Midnight and Sunset) built in; an imported theme with the same name replaces the built-in one.
+A theme is a small JSON file with the extension `.wqtheme`. Open one with CASAWA EXTERNAL (share sheet or Files app) or use **Import Theme…**; **Export Current Colors…** writes the colors you use now as a starting point. CASAWA EXTERNAL comes with the two themes in [`themes/`](themes) (Midnight and Sunset) built in; an imported theme with the same name replaces the built-in one.
 
 ```json
 {
@@ -623,7 +623,7 @@ A theme is a small JSON file with the extension `.wqtheme`. Open one with WQ Fil
 | `plain` | The solid color used with Plain Background (default: the first background color). |
 | `tiles` | Top level, next to `name`: colors of the icon tiles (and Colored Cards) by name: `blue`, `sky`, `violet`, `indigo`, `mint`, `amber`, `orange`, `pink`, `gray`, or `all` for every tile not named. One color or two (gradient), e.g. `"tiles": {"sky": ["#8AD9FF", "#2C94E8"], "all": "#5B3FE0"}`. |
 
-Colors are `#RRGGBB` or `#RRGGBBAA`. Unknown keys are ignored, files over 64 KB are refused, and WQ Files names the problem when a file isn't valid. Themes change colors only, not the layout.
+Colors are `#RRGGBB` or `#RRGGBBAA`. Unknown keys are ignored, files over 64 KB are refused, and CASAWA EXTERNAL names the problem when a file isn't valid. Themes change colors only, not the layout.
 
 ## Safety
 
@@ -668,17 +668,17 @@ and only change what you understand.
 
 ## Troubleshooting
 
-- **Startup check**: while the start screen is up, WQ Files checks in the
+- **Startup check**: while the start screen is up, CASAWA EXTERNAL checks in the
   background the App Group, whether it finds other apps' folders, whether its
   sandbox access really opens a sample of them, and whether the app database
   identifies them. A new iOS version can break any of these; instead of empty
-  or wrong lists, WQ Files then covers everything with what failed (Try Again,
+  or wrong lists, CASAWA EXTERNAL then covers everything with what failed (Try Again,
   Log, Continue Anyway). Problems that
   leave it partly usable (app names, an untested iOS version) are shown once as
   a warning. The result is in **Log** as `health: …`.
 
 - **iOS 27.3 beta 2 or later** (including the 27.3 release and 27.3.1): Apple
-  patched worse_query there, so WQ Files recognizes these builds by their
+  patched worse_query there, so CASAWA EXTERNAL recognizes these builds by their
   build number and uses hotd0g automatically, as on iOS 15 to 18; no setting
   needs changing. hotd0g needs a FileProvider carrier on iOS 27 (see
   [Signing: hotd0g](#signing-hotd0g-ios-161718)). Users report
@@ -686,9 +686,9 @@ and only change what you understand.
   and on 27.4 beta 1: if no folder opens, restart the device, and if it still
   fails, please open an issue with the Log.
 
-- **LiveContainer**: inside LiveContainer, iOS reports WQ Files' App Group as
+- **LiveContainer**: inside LiveContainer, iOS reports CASAWA EXTERNAL' App Group as
   a stand-in folder in LiveContainer's own group, while access tokens are
-  issued for the real group folder. WQ Files uses the real one (Log:
+  issued for the real group folder. CASAWA EXTERNAL uses the real one (Log:
   `App group: LiveContainer stand-in …; using the real group folder …`).
 
 - **Picking a folder does nothing**: **Import as Backup… → Folder** or
@@ -702,12 +702,12 @@ and only change what you understand.
   [Signing](#signing-the-app-group) instead, or zip the folder and pick the
   ZIP with **File**.
 
-- **Every folder refused (`token cache recovery failed`)**: WQ Files briefly
+- **Every folder refused (`token cache recovery failed`)**: CASAWA EXTERNAL briefly
   swaps its own `Library/Caches` folder in the App Group to get each access
   token. If a swap was interrupted, or another app sharing the App Group
   changed that folder, it refuses every token instead of risking the
   contents. The Log line says what it found (swap marker, preserved Caches,
-  what Caches is now). WQ Files now repairs this by itself (at most once a
+  what Caches is now). CASAWA EXTERNAL now repairs this by itself (at most once a
   minute; Log: `grant: access cache repaired automatically`).
   **Settings → Troubleshooting → Reset Access Cache**
   (also on the startup check screen) puts the folder back; nothing is deleted.
@@ -725,25 +725,25 @@ and only change what you understand.
   hotd0g can't list it` and the Apps screen points to **hotd0g Local Setup**.
 - **hotd0g can't connect** (`hotdog: VoiceShortcuts XPC interrupted` three
   times, then `… 4097`): the Siri Shortcuts service only answers apps it can
-  match to an installed app. It identifies WQ Files by the bundle ID in its
+  match to an installed app. It identifies CASAWA EXTERNAL by the bundle ID in its
   signature's `application-identifier` (`TEAMID.bundle.id`), or by the
   signing identifier when there is none, and cuts off the connection when
   iOS has no app installed under that ID. `com.apple.developer.siri` plays no
   part in this. The line before the 4097 says what the service sees:
-  - `identifies WQ Files as "X" … installed as "Y"` with X ≠ Y (or X = `*`):
+  - `identifies CASAWA EXTERNAL as "X" … installed as "Y"` with X ≠ Y (or X = `*`):
     the signer wrote another bundle ID (or a wildcard) into
-    `application-identifier` than the one it installed WQ Files under. Sign it
+    `application-identifier` than the one it installed CASAWA EXTERNAL under. Sign it
     again with a tool that keeps the two the same. **Signulous** does this by
     default (its IDs look like `app.black2545.jasper7513`): re-sign with
-    **Match provisioning identifier** turned on. iOS then installs WQ Files as
+    **Match provisioning identifier** turned on. iOS then installs CASAWA EXTERNAL as
     a new app next to the old one, so export what you keep in it first
     ([#95](https://github.com/kolbicz/WQFiles/issues/95)).
-  - `LaunchServices record: no`: iOS hasn't registered WQ Files yet, for
+  - `LaunchServices record: no`: iOS hasn't registered CASAWA EXTERNAL yet, for
     example right after a TrollStore install or a jailbreak. Restart the
     device; on a jailbroken device `uicache` registers it too.
   - X = Y and `record: yes`: the service is stuck (seen as
     `NSPOSIXErrorDomain (1)` on iOS 15 after many folders were opened).
-    Restart the device; reopening WQ Files doesn't help. On a jailbroken
+    Restart the device; reopening CASAWA EXTERNAL doesn't help. On a jailbroken
     device, killing `siriactionsd` (for example with CocoaTop) works too:
     launchd starts it again on the next connection. If it keeps coming back
     while jailbroken, a tweak injected into `siriactionsd` may be the cause:
@@ -762,7 +762,7 @@ and only change what you understand.
   iPadOS 27.0.1.
 - **hotd0g says a carrier is missing**: a carrier is needed only on iOS 18 and
   later; on iOS 15/16/17 hotd0g reaches the folders without one. Where it is
-  needed, WQ Files finds one by itself in most cases (its own Documents
+  needed, CASAWA EXTERNAL finds one by itself in most cases (its own Documents
   folder, iCloud Drive, or a placeholder), so no picker appears. If the Log
   says that none worked, choose any folder under **On My iPhone** once
   in **Settings → Troubleshooting → hotd0g Local Setup**; the selected folder
@@ -781,7 +781,7 @@ and only change what you understand.
 - **`(no label)`**: a token was obtained, but the container identifier
   (`com.apple.containermanager.identifier` xattr or the container metadata
   plist) could not be read. On iOS 27.2 the attribute can't be read at all,
-  so WQ Files also asks the container manager for a path-to-identifier map
+  so CASAWA EXTERNAL also asks the container manager for a path-to-identifier map
   and then looks the container up in the LaunchServices database, which lists
   the data container of every app and most extensions. If the identifier is
   still missing (for example a system/daemon container with none, or an
@@ -808,21 +808,21 @@ https://raw.githubusercontent.com/kolbicz/WQFiles/main/source.json
 Or download `WQFiles.ipa` from [Releases](https://github.com/kolbicz/WQFiles/releases) and sign it yourself.
 With TrollStore or TrollStore Lite, install `WQFiles-trollstore.tipa` instead.
 
-**[Sideload WQ Files properly](docs/sideloading.md)** compares the tools
+**[Sideload CASAWA EXTERNAL properly](docs/sideloading.md)** compares the tools
 (AltStore, SideStore, Impactor, Sideloadly, LiveContainer, certificate
 signers, Signulous, TrollStore) and covers every signing problem reported so
 far.
 
-**Install from FlekSt0re** opens WQ Files on [FlekStore](https://flekstore.com/WQFiles).
+**Install from FlekSt0re** opens CASAWA EXTERNAL on [FlekStore](https://flekstore.com/WQFiles).
 
 ## Signing: the App Group
 
-On iOS 26 and 27 (before 27.3 beta 2) WQ Files uses an **App Group**:
+On iOS 26 and 27 (before 27.3 beta 2) CASAWA EXTERNAL uses an **App Group**:
 worse_query asks for access through your app's group container. Without one,
-WQ Files falls back to hotd0g (the startup check then shows App Group as
+CASAWA EXTERNAL falls back to hotd0g (the startup check then shows App Group as
 skipped; see [Signing: hotd0g](#signing-hotd0g-ios-161718)). worse_query
 doesn't need hotd0g's carrier and is the default where it works, so give
-WQ Files an App Group where you can. The app
+CASAWA EXTERNAL an App Group where you can. The app
 uses whichever group it receives, so the group name doesn't matter. The top
 of **Log** shows the group it got, or "No App Group" when it got none.
 
@@ -831,7 +831,7 @@ of **Log** shows the group it got, or "No App Group" when it got none.
   automatically. This is the easiest way. Impactor runs on macOS, Windows and
   Linux; it's confirmed to work with a paid developer account. **Sideloadly**
   works with a paid developer account (tested). With a free Apple ID it may
-  not add the App Group; WQ Files then uses hotd0g instead (tested with a
+  not add the App Group; CASAWA EXTERNAL then uses hotd0g instead (tested with a
   free certificate on iPadOS 27.0.1), or use one of the tools above to get
   worse_query.
 - **Feather, ESign and similar tools with a certificate (.p12) and a
@@ -862,10 +862,10 @@ If the Log shows `hotdog: VoiceShortcuts XPC … 4097`, the entitlement isn't
 the cause: follow **hotd0g can't connect** under
 [Troubleshooting](#troubleshooting), which is the one current procedure (the
 signer has to keep the bundle ID in `application-identifier` the same as the
-one WQ Files is installed under).
+one CASAWA EXTERNAL is installed under).
 
 Carrier: needed on iOS 18 and later; iOS 15/16/17 reach the folders without
-one. WQ Files looks for the bookmark itself: its own Documents folder, then
+one. CASAWA EXTERNAL looks for the bookmark itself: its own Documents folder, then
 iCloud Drive. If neither has a FileProvider identifier, it tries its own
 folder with a placeholder identifier and keeps that only if it really opens
 the app folders (the Log says `hotdog: placeholder carrier …`). Tested on iOS
@@ -886,7 +886,7 @@ authorizes it); no test so far needed it.
 
 `./build.sh` compiles an arm64 binary and ad-hoc signs it with an App Group
 entitlement (`group.cz.kolbi.wqfiles`). worse_query needs an App Group, so
-re-sign with a tool that keeps one (without it, WQ Files falls back to hotd0g); the app uses whichever group it actually
+re-sign with a tool that keeps one (without it, CASAWA EXTERNAL falls back to hotd0g); the app uses whichever group it actually
 receives and shows it at the top of the **Log**. If it reports "No App Group",
 the signer dropped it. `WQ_ENTITLEMENTS=entitlements-hotd0g.plist` adds the Siri entitlement, which
 hotd0g hasn't needed so far (see above).
@@ -945,7 +945,7 @@ concurrent writes still require supported-device validation.
 
 ## Translations
 
-WQ Files is in 44 languages: English, Arabic, Bengali, Bulgarian, Catalan, Croatian, Czech, Danish, Dutch,
+CASAWA EXTERNAL is in 44 languages: English, Arabic, Bengali, Bulgarian, Catalan, Croatian, Czech, Danish, Dutch,
 Estonian, Filipino, Finnish, French, German, Greek, Hebrew, Hindi, Hungarian, Icelandic, Indonesian, Italian,
 Japanese, Korean, Latvian, Lithuanian, Malay, Norwegian Bokmål, Persian, Polish, Portuguese (Brazil), Romanian,
 Russian, Serbian, Simplified Chinese, Slovak, Slovenian, Spanish, Swedish, Tamil, Thai, Turkish, Ukrainian, Urdu
@@ -957,10 +957,10 @@ and Vietnamese. New languages and corrections are welcome as pull requests:
 - **Add a language:** copy `en.lproj` to a folder named with the language code
   (`fr.lproj`, `pt-PT.lproj`…), translate the right-hand side, and add the code
   to `CFBundleLocalizations` in `Info.plist` and to `LANGUAGES` in
-  `tests/test_localization.py`. The language then appears in WQ Files'
+  `tests/test_localization.py`. The language then appears in CASAWA EXTERNAL'
   Language setting by itself.
 - Keep every placeholder (`%@`, `%lu`, `%.1f`…) in the same order as in the
-  English text, and leave paths, file names and `WQ Files` as they are.
+  English text, and leave paths, file names and `CASAWA EXTERNAL` as they are.
   `python3 -m unittest tests.test_localization` checks this.
 
 German, Italian, Spanish, Portuguese, Polish, Turkish and Thai, and the newest Chinese, Arabic, Korean and Japanese strings, are
@@ -989,4 +989,4 @@ welcome.
 - Vietnamese translation: [romlayvn-93](https://github.com/romlayvn-93)
   ([#62](https://github.com/kolbicz/WQFiles/pull/62)).
 
-WQ Files is GPL-3.0-or-later (see `LICENSE`).
+CASAWA EXTERNAL is GPL-3.0-or-later (see `LICENSE`).

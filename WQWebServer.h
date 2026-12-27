@@ -1,6 +1,6 @@
 //
 //  WQWebServer.h
-//  WQ Files
+//  CASAWA EXTERNAL
 //
 //  Wi-Fi sharing (issue #30): a small read-only web server for one folder.
 //  A browser on the same Wi-Fi lists the folder, opens and downloads files and
@@ -44,14 +44,14 @@ NS_ASSUME_NONNULL_BEGIN
 // Off by default; settable while running. The sharing screen remembers it.
 @property (atomic) BOOL replaceExisting;
 // Uploads being received or written right now. The sharing screen waits for
-// them (briefly) before stopping when WQ Files goes to the background.
+// them (briefly) before stopping when CASAWA EXTERNAL goes to the background.
 @property (nonatomic, readonly) NSUInteger activeUploads;
 // Called on the main queue for each served request ("GET /browse/…").
 @property (nonatomic, copy, nullable) void (^requestHandler)(NSString *line);
 @end
 
 // Settings-style screen that runs the server while it is open: address, QR
-// code, user and password, recent requests. Stops when closed or when WQ Files
+// code, user and password, recent requests. Stops when closed or when CASAWA EXTERNAL
 // goes to the background.
 void wq_present_wifi_sharing(UIViewController *host, NSString *root, NSString *title,
                              NSArray<WQWebEntry *> *_Nullable rootEntries, BOOL uploadable);

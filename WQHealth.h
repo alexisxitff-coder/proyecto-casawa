@@ -1,8 +1,8 @@
 //
 //  WQHealth.h
-//  WQ Files
+//  CASAWA EXTERNAL
 //
-//  Startup check of everything WQ Files depends on: the App Group, finding
+//  Startup check of everything CASAWA EXTERNAL depends on: the App Group, finding
 //  other apps' folders, the sandbox escape (a token that really opens them)
 //  and the app database (names, container labels). A new iOS release can
 //  break any of these; without this check that shows up as empty or wrong
@@ -18,7 +18,7 @@ typedef NS_ENUM(NSInteger, WQHealthState) {
     WQHealthOK = 0,
     WQHealthSkipped,     // not checked (an earlier step failed, or the user declined a scan)
     WQHealthWarning,     // works partly
-    WQHealthFailed,      // WQ Files can't do its job
+    WQHealthFailed,      // CASAWA EXTERNAL can't do its job
 };
 
 @interface WQHealthCheck : NSObject

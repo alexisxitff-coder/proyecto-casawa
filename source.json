@@ -2,7 +2,7 @@
   "name": "Worse Query Files",
   "identifier": "cz.kolbi.wqfiles.source",
   "subtitle": "File manager for iOS 15 to 27",
-  "description": "AltStore / SideStore source for WQ Files by kolbicz.",
+  "description": "AltStore / SideStore source for CASAWA EXTERNAL by kolbicz.",
   "iconURL": "https://raw.githubusercontent.com/kolbicz/WQFiles/main/icons/AppIcon1024.png",
   "website": "https://github.com/kolbicz/WQFiles",
   "tintColor": "#1E8FC7",
@@ -11,7 +11,7 @@
   ],
   "apps": [
     {
-      "name": "WQ Files",
+      "name": "CASAWA EXTERNAL",
       "bundleIdentifier": "cz.kolbi.wqfiles",
       "developerName": "kolbicz",
       "subtitle": "File manager for iOS 15 to 27 (worse_query, hotd0g)",
@@ -71,7 +71,7 @@
           "date": "2026-12-17",
           "size": 4032978,
           "downloadURL": "https://github.com/kolbicz/WQFiles/releases/download/v0.9.74/WQFiles.ipa",
-          "localizedDescription": "Search results like a folder (details, sorting, icons), search subfolders from the search field, path suggestions in Go to Path, copy several items at once. Sizes count space on disk; full screen on the iPhone Duo; media controls no longer open WQ Files.",
+          "localizedDescription": "Search results like a folder (details, sorting, icons), search subfolders from the search field, path suggestions in Go to Path, copy several items at once. Sizes count space on disk; full screen on the iPhone Duo; media controls no longer open CASAWA EXTERNAL.",
           "minOSVersion": "15.0"
         },
         {
@@ -251,7 +251,7 @@
           "date": "2026-11-16",
           "size": 2071017,
           "downloadURL": "https://github.com/kolbicz/WQFiles/releases/download/v0.9.14/WQFiles.ipa",
-          "localizedDescription": "Show Folder Sizes, empty folder hints, Colored Cards with a pickable color, themed tiles; WQ Files is back in the Files app; fixes wrong app names on iOS 26.5 and the Crash Logs note.",
+          "localizedDescription": "Show Folder Sizes, empty folder hints, Colored Cards with a pickable color, themed tiles; CASAWA EXTERNAL is back in the Files app; fixes wrong app names on iOS 26.5 and the Crash Logs note.",
           "minOSVersion": "26.0"
         },
         {

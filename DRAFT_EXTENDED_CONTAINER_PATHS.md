@@ -9,7 +9,7 @@ generic image for App Store apps. The scope probe is still opt-in; the icon
 fallback is in normal builds. Stages 1–2 are proposals only.
 See [Stage 0 result](#stage-0-result--22-december-2026) and the icon-probe
 result below.
-Baseline: WQ Files 0.9.90 (144), commit `cc6fdfe`.
+Baseline: CASAWA EXTERNAL 0.9.90 (144), commit `cc6fdfe`.
 References: [huami1314/splork](https://github.com/huami1314/splork),
 [sasobhabha/Gester](https://github.com/sasobhabha/Gester),
 [huami1314/GestaltX](https://github.com/huami1314/GestaltX).
@@ -40,7 +40,7 @@ describes the same class-7 symlink mechanism as reaching *other MCM containers
 whose path is known* (app data, App Groups, SystemGroup). The container manager
 is not checking that the resolved target is inside the App Group.
 
-WQ Files already has almost all of the legacy machinery: `wq_query` swaps the App
+CASAWA EXTERNAL already has almost all of the legacy machinery: `wq_query` swaps the App
 Group's `Library/Caches` to the target, asks class 7/part 3, consumes the token
 and recovers the swap. Its current flags are `0x8000000000`/`0x0800000000`, without
 `includePath`. That difference is the main thing to test for iOS 26 and App
@@ -62,7 +62,7 @@ The main caveats are version-dependent:
   grant also needs the Siri/VoiceShortcuts access described in Splork's README.
 
 There is no need to build a MobileGestalt editor. The cache-token scope is
-read/write at the sandbox level, so WQ Files should make these extended browsed
+read/write at the sandbox level, so CASAWA EXTERNAL should make these extended browsed
 areas **read-only** unless there is a deliberate reason not to; otherwise a file
 browser could become a MobileGestalt/System Data editor by accident.
 
@@ -78,7 +78,7 @@ browser could become a MobileGestalt/System Data editor by accident.
 | `/private/var/mobile/Containers/...` | already works | unchanged | App Data, Extension Data, Daemons, App Groups |
 | `/private/var/db`, `/Applications`, `/private/var/root` | no | **do not promise** | Not MCM containers, root-owned, and DAC still applies |
 
-Important SystemGroup children (shown by WQ Files' known list):
+Important SystemGroup children (shown by CASAWA EXTERNAL' known list):
 
 - `systemgroup.com.apple.lsd.iconscache` — LaunchServices icon cache.
 - `systemgroup.com.apple.osanalytics` — crash/diagnostic reports.
@@ -90,7 +90,7 @@ Important SystemGroup children (shown by WQ Files' known list):
 
 ### User-visible features
 
-1. **System Data and System Groups on iOS 26**, where WQ Files currently hides
+1. **System Data and System Groups on iOS 26**, where CASAWA EXTERNAL currently hides
    them — only if an iOS 26 device confirms the includePath route. On iOS 27
    these are already available through worse_query, and GestaltX's normal path
    does not support them on iOS 26.
@@ -121,9 +121,9 @@ Important SystemGroup children (shown by WQ Files' known list):
 - No access on builds without an App Group. On 27.3+, no parent grant without the
   Siri/VoiceShortcuts permission.
 
-## 3. Why WQ Files is well placed
+## 3. Why CASAWA EXTERNAL is well placed
 
-WQ Files already has the hard safety pieces:
+CASAWA EXTERNAL already has the hard safety pieces:
 
 - `WQCacheSwapBegin` / `WQCacheSwapRecover` in `WQAccessSafety.h`: durable marker,
   preservation of the original Caches inode, recovery after a crash, compatibility
@@ -294,7 +294,7 @@ Only after Stage 1 results:
   flags `0xA300000000`, restore, consume.
 - Limit the target to the **Caches directory** of known containers first
   (MobileGestalt, lsd icon cache). That is the scope Splork proved.
-- Require exclusive access: this temporarily replaces WQ Files' own App Group
+- Require exclusive access: this temporarily replaces CASAWA EXTERNAL' own App Group
   container root. It must not run while preferences, cache swaps, backups or
   other App Group writes are active. Crash recovery and a startup check are
   mandatory.
@@ -308,13 +308,13 @@ Only after Stage 1 results:
 - Keep the 27.3+ path behind a separate experimental flag; on builds without the
   Siri/VoiceShortcuts permission, it will not get the hotd0g parent grant.
 
-Splork is GPL-3.0 and WQ Files is GPL-3.0-or-later, so code can be reused with
+Splork is GPL-3.0 and CASAWA EXTERNAL is GPL-3.0-or-later, so code can be reused with
 attribution. The App Group root swap is the riskiest part of this proposal and
 should not be the first implementation.
 
 ## Stage 0 result — 22 December 2026
 
-Device: iPhone12,3, iOS 27.2.1 (24B156). Build: WQ Files 0.9.90 (145, `b097a3a`).
+Device: iPhone12,3, iOS 27.2.1 (24B156). Build: CASAWA EXTERNAL 0.9.90 (145, `b097a3a`).
 The signed App Group was `group.cz.kolbi.wqfiles.LPYXN7JAC8` (team-suffixed),
 not the default `group.cz.kolbi.wqfiles`.
 
@@ -346,7 +346,7 @@ Conclusions:
   probe of a concrete `.app` path.
 - System Data and SystemGroup children are reachable, but on iOS 27.2.1
   worse_query already exposes those areas. They are not new paths on this
-  device. Their value is on iOS 26, where WQ Files currently hides them — that
+  device. Their value is on iOS 26, where CASAWA EXTERNAL currently hides them — that
   still needs an iOS 26 device run.
 - **Safety finding:** for a missing target, the query can return a positive
   handle whose covered path is the App Group's own `Library/Caches`. A Stage 1
@@ -378,7 +378,7 @@ Revised next step:
 GestaltX ([repo](https://github.com/huami1314/GestaltX)) is relevant in three
 ways.
 
-### 1. Its ordinary access route has the same limits as WQ Files
+### 1. Its ordinary access route has the same limits as CASAWA EXTERNAL
 
 - `worse_query.m` uses class 7/part 3 and flags `0x8000000000`/`0x0800000000`.
   It does **not** use the includePath flag for general paths.
@@ -414,13 +414,13 @@ Without one of those entitlements, the daemon returns no token. GestaltX's
 `Configuration/GestaltX-systemgroup.entitlements` is an optional signing file.
 As of this source snapshot, `GXCustomizationAccess` does **not** call
 `GXSystemGroupAccess`; the normal app uses its ordinary `worse_query` path,
-which reaches SystemGroups on iOS 27 only (matching WQ Files). The class-13
+which reaches SystemGroups on iOS 27 only (matching CASAWA EXTERNAL). The class-13
 route is therefore a reference implementation of the privileged alternative,
 not a route GestaltX currently enables by default.
 The route handles SystemGroup paths only; it does not handle App Bundles or
 `/private/var/containers/Data/System` as a whole.
 
-For WQ Files, this would be an **optional private-entitlement/TrollStore build**,
+For CASAWA EXTERNAL, this would be an **optional private-entitlement/TrollStore build**,
 not a replacement for the App Group route. Normal sideloading/free-certificate
 signing cannot carry those entitlements. It could add SystemGroup browsing
 (including MobileGestalt reads) on versions where the App Group class-7 route
@@ -505,7 +505,7 @@ sandbox escape, not a new path primitive:
 The one useful iOS 27 opportunity this points to is not a new directory: the
 lsd icon cache is already reachable on 27.2.1. The public IconsCacheChanger
 POC uses the private IconServices framework's `ISIcon` to get an icon digest
-and decode the cache's `.isdata` files. WQ Files currently falls back to a
+and decode the cache's `.isdata` files. CASAWA EXTERNAL currently falls back to a
 placeholder or App Store icon when the public/LaunchServices icon APIs refuse.
 A read-only **IconServices / lsd icon cache** fallback is therefore the most
 concrete normal-signing enhancement available on iOS 27 now. The comparator
@@ -518,7 +518,7 @@ files. Only after that result should the fallback be wired into
 
 ## Icon probe result — 22 December 2026
 
-Build: WQ Files 0.9.90 (146, `00d77a8`), iPhone12,3, iOS 27.2.1.
+Build: CASAWA EXTERNAL 0.9.90 (146, `00d77a8`), iPhone12,3, iOS 27.2.1.
 
 The probe sampled 10 apps (six system and four third-party):
 

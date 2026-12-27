@@ -1,6 +1,6 @@
 //
 //  WQWindows.h
-//  WQ Files: windows of the four tabs (#121), without UIKit
+//  CASAWA EXTERNAL: windows of the four tabs (#121), without UIKit
 //
 //  A window is a set of the four tabs: Home, Apps, Clean and Backups. Kept
 //  here: which windows there are, the screens each tab of each one shows

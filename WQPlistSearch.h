@@ -1,6 +1,6 @@
 //
 //  WQPlistSearch.h
-//  WQ Files
+//  CASAWA EXTERNAL
 //
 //  Search in the property-list editor (#126): keys, text, numbers and dates at
 //  every level below a container. Runs in short steps on the main thread,

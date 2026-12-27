@@ -1,10 +1,10 @@
 //
 //  WQSQLiteViewer.h
-//  WQ Files
+//  CASAWA EXTERNAL
 //
 //  SQLite viewer and editor: tables and views, rows, single-row details,
 //  SQL queries and CSV export. Works on a private copy of the database (and
-//  its -wal file) in WQ Files' temporary folder. Edit changes that copy; only
+//  its -wal file) in CASAWA EXTERNAL' temporary folder. Edit changes that copy; only
 //  Save writes it back over the app's database (see WQSQLiteSave.h).
 //
 

@@ -1,6 +1,6 @@
 //
 //  WQUI.m
-//  WQ Files shared UI helpers
+//  CASAWA EXTERNAL shared UI helpers
 //  GPL-3.0-or-later.
 //
 
@@ -52,16 +52,16 @@ NSString *wq_app_build_tag(void)
     return [commit isKindOfClass:NSString.class] && commit.length ? [NSString stringWithFormat:@"%@, %@", build, commit] : build;
 }
 
-// "WQ Files 0.9.4 (66, 0634f4c)": in the strip, so screenshots show the build.
+// "CASAWA EXTERNAL 0.9.4 (66, 0634f4c)": in the strip, so screenshots show the build.
 NSString *wq_app_version_line(void)
 {
     NSDictionary *info = NSBundle.mainBundle.infoDictionary;
-    return [NSString stringWithFormat:@"WQ Files %@ (%@)", info[@"CFBundleShortVersionString"] ?: @"?", wq_app_build_tag()];
+    return [NSString stringWithFormat:@"CASAWA EXTERNAL %@ (%@)", info[@"CFBundleShortVersionString"] ?: @"?", wq_app_build_tag()];
 }
 
 const CGFloat kWQDeviceStripHeight = 46;
 
-// A small centered strip with the WQ Files version and the device/iOS line,
+// A small centered strip with the CASAWA EXTERNAL version and the device/iOS line,
 // for a table header.
 BOOL wq_tab_bar_covers_prompt(UIViewController *vc)
 {
@@ -1301,7 +1301,7 @@ BOOL wq_refuse_if_deleting_off(UIViewController *host)
 {
     if (wq_deleting_allowed()) return NO;
     UIAlertController *alert = wq_alert_controller(@"Deleting is turned off",
-        @"Turn on Allow Deleting on the start screen of WQ Files to delete, clear or clean.", UIAlertControllerStyleAlert);
+        @"Turn on Allow Deleting on the start screen of CASAWA EXTERNAL to delete, clear or clean.", UIAlertControllerStyleAlert);
     [alert addAction:wq_alert_action(@"OK", UIAlertActionStyleDefault, nil)];
     [host presentViewController:alert animated:YES completion:nil];
     return YES;
@@ -2027,7 +2027,7 @@ BOOL wq_present_folder_picker(UIViewController *host, id<UIDocumentPickerDelegat
         wq_log(@"folder picker refused: %@ (the signing tool forces copied imports)", exception.reason);
         if (picker.presentingViewController) [picker dismissViewControllerAnimated:NO completion:nil];
         wq_alert(host, @"Can't Choose a Folder",
-                 @"iOS refused to open the folder picker: the tool that installed WQ Files changes how files are picked, and that change doesn't work for folders. Install WQ Files without that file-import option, or in LiveContainer turn on Fix File Import.");
+                 @"iOS refused to open the folder picker: the tool that installed CASAWA EXTERNAL changes how files are picked, and that change doesn't work for folders. Install CASAWA EXTERNAL without that file-import option, or in LiveContainer turn on Fix File Import.");
         return NO;
     }
 }

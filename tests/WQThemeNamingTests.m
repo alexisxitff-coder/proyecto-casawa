@@ -1,6 +1,6 @@
 //
 //  WQThemeNamingTests.m
-//  WQ Files regression tests: imported theme names and their files.
+//  CASAWA EXTERNAL regression tests: imported theme names and their files.
 //
 #import <Foundation/Foundation.h>
 #import "WQThemeNaming.h"

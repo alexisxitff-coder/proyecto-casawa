@@ -1,6 +1,6 @@
 //
 //  WQLocalization.m
-//  WQ Files
+//  CASAWA EXTERNAL
 //
 
 #import "WQLocalization.h"
@@ -88,7 +88,7 @@ NSString *WQLocalizedFormat(NSString *key, ...)
     NSString *format = WQLocalized(key);
     // A format from Localizable.stringsdict (a %#@…@ variable) picks its
     // plural form by the locale it's given: without one that is the device
-    // language, not the one picked in WQ Files. Only these get a locale, which
+    // language, not the one picked in CASAWA EXTERNAL. Only these get a locale, which
     // also groups their numbers; other formats stay as they were.
     NSString *text = [format containsString:@"%#@"]
         ? [[NSString alloc] initWithFormat:format locale:[NSLocale localeWithLocaleIdentifier:WQLanguageInUse()] arguments:args]

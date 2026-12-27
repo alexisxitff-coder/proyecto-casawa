@@ -4,7 +4,7 @@
 
 # Worse Query Files 0.9.74
 
-Search results now work like a folder, with details, sorting and the Icons view, and a folder's search field can search its subfolders. Go to Path suggests folders as you type. Several items can be copied at once, and sizes count the space a file really takes. On the iPhone Duo, WQ Files fills the whole open screen.
+Search results now work like a folder, with details, sorting and the Icons view, and a folder's search field can search its subfolders. Go to Path suggests folders as you type. Several items can be copied at once, and sizes count the space a file really takes. On the iPhone Duo, CASAWA EXTERNAL fills the whole open screen.
 
 ## New
 
@@ -14,18 +14,18 @@ Search results now work like a folder, with details, sorting and the Icons view,
   - ••• › **List** or **Icons**, and **Thumbnails**, the same setting as in folders.
   - ••• › **Sort By**, in the same order as folders. Largest Files stays largest first.
 - **Copy several items (#112):** in Select, **Copy** sits next to Move, in folders and in search results. Open the destination and tap **Copy Here**. Anything moved or changed after you selected it is skipped and named, and the rest is copied. A name that's taken gets "Name 2".
-- **Path suggestions in Go to Path (#108):** as you type, matching folders and files appear under the field. Tap a folder to continue into it, like Tab in a shell, or a file to complete the path. Hidden entries appear once you type a dot. Where iOS won't list a folder, such as /private or /private/var, the folders on the way to the places WQ Files knows are suggested instead.
+- **Path suggestions in Go to Path (#108):** as you type, matching folders and files appear under the field. Tap a folder to continue into it, like Tab in a shell, or a file to complete the path. Hidden entries appear once you type a dot. Where iOS won't list a folder, such as /private or /private/var, the folders on the way to the places CASAWA EXTERNAL knows are suggested instead.
 - **Share Names / Share Paths:** in Select, share the selected names (in a folder) or full paths (in search results) as text, through AirDrop, Messages or Copy.
 
 ## Changed
 
 - **Sizes count the space on disk (#110):** folder sizes, Apps, the Cache Cleaner and Largest Files count what a file takes on disk, as iOS Settings does. A sparse file, such as a disk image, no longer counts at its full length: its row shows "(… on disk)", and **Get Info** has an **On Disk** line.
 - **Sort By:** the direction is a choice of its own, such as **A–Z / Z–A**, **Newest / Oldest first** or **Largest / Smallest first**, instead of tapping the selected sort again.
-- **iPhone Duo (#111):** WQ Files fills the whole open screen, without the black bars or the strip on the right. iOS 27 sizes an app by the SDK its binary names; the build now names SDK 27.1. Nothing changes on other devices or on iOS 15 to 18.
+- **iPhone Duo (#111):** CASAWA EXTERNAL fills the whole open screen, without the black bars or the strip on the right. iOS 27 sizes an app by the SDK its binary names; the build now names SDK 27.1. Nothing changes on other devices or on iOS 15 to 18.
 
 ## Fixed
 
-- **Media controls opened WQ Files:** after a video or song played in WQ Files, tapping the media controls in the Dynamic Island, on the Lock Screen or in Control Center could open WQ Files, even after it was quit. The player now gives the audio back to other apps when it closes.
+- **Media controls opened CASAWA EXTERNAL:** after a video or song played in CASAWA EXTERNAL, tapping the media controls in the Dynamic Island, on the Lock Screen or in Control Center could open CASAWA EXTERNAL, even after it was quit. The player now gives the audio back to other apps when it closes.
 
 ## Translations
 

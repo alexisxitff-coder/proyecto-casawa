@@ -1,6 +1,6 @@
 //
 //  WQHotdog.h
-//  WQ Files
+//  CASAWA EXTERNAL
 //
 //  hotd0g by Simon Münch (lostfnm), https://github.com/lostfnm/hotd0g,
 //  GPL-3.0-or-later. A second sandbox-escape route, independent of
@@ -77,7 +77,7 @@ NSString *wq_hotdog_status(void);
 // stuck and needs a device restart. Cleared by the next connection that works.
 BOOL wq_hotdog_service_refused(void);
 
-// When the Siri Shortcuts service cut the connection off because WQ Files'
+// When the Siri Shortcuts service cut the connection off because CASAWA EXTERNAL'
 // signature names no app iOS knows (another ID than the installed one, or an
 // app not registered yet): the reason, for the user. nil otherwise.
 NSString *wq_hotdog_identity_problem(void);
@@ -98,7 +98,7 @@ BOOL wq_hotdog_set_carrier_url(NSURL *url);
 // What is known about the carrier, from local checks only (no XPC, no
 // FileProvider enumeration):
 //   Ready      a bookmark with a FileProvider identifier is in use, saved,
-//              in WQ Files' own Documents, or in Mobile Documents / CloudDocs;
+//              in CASAWA EXTERNAL' own Documents, or in Mobile Documents / CloudDocs;
 //   Unchecked  none validated, but Mobile Documents has entries and the full
 //              search (which looks inside them) hasn't run yet;
 //   Missing    none validated, and either the full search ran and found
@@ -129,7 +129,7 @@ void wq_hotdog_reset(void);
 // Whether the Siri Shortcuts service (siriactionsd), which hotd0g goes
 // through, answers right now. An app can't list processes on iOS, so "is it
 // running" is asked the only way there is: one harmless request (resolving a
-// bookmark of WQ Files' own temporary folder) on a connection of its own.
+// bookmark of CASAWA EXTERNAL' own temporary folder) on a connection of its own.
 typedef NS_ENUM(NSInteger, WQHotdogServiceState) {
     WQHotdogServiceAnswering,      // replied
     WQHotdogServiceNotRunning,     // the connection was cut off or is invalid (4097, 4099)

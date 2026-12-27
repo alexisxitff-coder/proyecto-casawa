@@ -1,6 +1,6 @@
 //
 //  WQPlistEditorSupport.h
-//  WQ Files
+//  CASAWA EXTERNAL
 //
 //  Portable limits shared by the property-list editor and its regression tests.
 //

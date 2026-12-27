@@ -1,6 +1,6 @@
 //
 //  WQMediaStream.m
-//  WQ Files
+//  CASAWA EXTERNAL
 //
 
 #import "WQMediaStream.h"

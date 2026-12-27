@@ -29,7 +29,7 @@ A pie chart shows what takes up the space in a folder. Importing a folder can me
 - **Wi-Fi Sharing uploads:**
   - The page checks before sending whether the file fits and may be uploaded, so a large upload isn't refused only at the end.
   - When an upload fails, the page shows the real reason.
-  - If you leave WQ Files during an upload, it gets the extra time iOS allows to finish. For large files, keep WQ Files on screen.
+  - If you leave CASAWA EXTERNAL during an upload, it gets the extra time iOS allows to finish. For large files, keep CASAWA EXTERNAL on screen.
 - **Apps list:** the background shows through the rows, as in folders.
 - **App Store Icons:** the text in Settings explains better why some app icons are missing.
 

@@ -12,14 +12,14 @@ Pictures and videos open in full screen, and you can zoom into pictures. Files a
 - **Save to Files… (#143):** hands files and folders to the Files app as they are, without a ZIP. Choose a folder on the device, in iCloud Drive or on a connected drive.
   - It's in the touch and hold menu, also in search results. To save several items at once, tap **Select** and then the Share button.
   - The originals stay where they are, and files keep their date.
-  - Items that can't be read and links are left out. WQ Files tells you how many before you choose the folder.
-  - The items are copied into WQ Files first, so a large folder needs that much free space for a while.
+  - Items that can't be read and links are left out. CASAWA EXTERNAL tells you how many before you choose the folder.
+  - The items are copied into CASAWA EXTERNAL first, so a large folder needs that much free space for a while.
 
 ## Improved
 
 - **Pictures in full screen (#140):** pictures open without bars. Tap once to show the filename, Share and Open As, and tap again to hide them. Close with ✕, by pulling the picture down or by swiping from the left edge.
 - **Videos in full screen (#140):** videos open directly in full screen, and ✕ or a swipe down leads straight back to the folder. Pinching switches between fitting and filling the screen; the iOS video player can't zoom further. Audio files open as before.
-- **WQ Files in the Files app (#143):** it always appears there under On My iPhone. Before, it was missing until the first backup, because the Files app hides apps with an empty folder.
+- **CASAWA EXTERNAL in the Files app (#143):** it always appears there under On My iPhone. Before, it was missing until the first backup, because the Files app hides apps with an empty folder.
 - **Share Names and Share Paths** in a selection are now in the menu of the Share button, next to Save to Files….
 
 ## Fixed
