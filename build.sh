@@ -156,7 +156,7 @@ fi
 cp Info.plist "$APP/Info.plist"
 # CSW/CASAWA login artwork.
 mkdir -p "$APP/ModAssets"
-cp ModAssets/casawa-logo.png ModAssets/casawa-banner.png "$APP/ModAssets/"
+cp ModAssets/casawa-logo.png ModAssets/casawa-banner.png ModAssets/csw-ios.png "$APP/ModAssets/"
 # What the Shortcuts app reads to list the actions: without this folder in the
 # app, the Swift code is there but no action shows up.
 SWIFT_TOOLCHAIN=$(dirname "$(dirname "$(dirname "$(xcrun --sdk iphoneos --find swiftc)")")")

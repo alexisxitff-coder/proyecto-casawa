@@ -13705,6 +13705,198 @@ static BOOL wq_ios_supported(void)
 
 @end
 
+// Branded CASAWA navigation shown after a successful CSW key validation.
+// This is a presentation/navigation layer; it does not patch or inject files into games.
+@interface WQCSWMenuViewController : UIViewController
+- (instancetype)initWithLevel:(NSInteger)level game:(NSString *)game category:(NSString *)category;
+@end
+
+@implementation WQCSWMenuViewController {
+    NSInteger _level;
+    NSString *_game;
+    NSString *_category;
+    UIStackView *_content;
+}
+- (instancetype)initWithLevel:(NSInteger)level game:(NSString *)game category:(NSString *)category
+{
+    if ((self = [super init])) {
+        _level = level;
+        _game = [game copy] ?: @"";
+        _category = [category copy] ?: @"";
+    }
+    return self;
+}
+- (UIColor *)wq_cswBackground
+{
+    return [UIColor colorWithRed:0.035 green:0.040 blue:0.050 alpha:1.0];
+}
+- (UIImage *)wq_cswAsset:(NSString *)name
+{
+    NSString *path = [[[NSBundle mainBundle] bundlePath] stringByAppendingPathComponent:
+                      [NSString stringWithFormat:@"ModAssets/%@", name]];
+    return [UIImage imageWithContentsOfFile:path];
+}
+- (void)viewDidLoad
+{
+    [super viewDidLoad];
+    self.view.backgroundColor = [self wq_cswBackground];
+    self.navigationItem.largeTitleDisplayMode = UINavigationItemLargeTitleDisplayModeNever;
+    self.navigationController.navigationBarHidden = NO;
+    self.navigationController.navigationBar.tintColor = UIColor.whiteColor;
+    self.navigationController.navigationBar.barStyle = UIBarStyleBlack;
+    self.navigationItem.title = @"CSW iOS";
+    self.navigationItem.rightBarButtonItem = [[UIBarButtonItem alloc] initWithTitle:@"Panel web"
+        style:UIBarButtonItemStylePlain target:self action:@selector(wq_openPanel)];
+
+    UIScrollView *scroll = [UIScrollView new];
+    scroll.translatesAutoresizingMaskIntoConstraints = NO;
+    scroll.alwaysBounceVertical = YES;
+    [self.view addSubview:scroll];
+    _content = [UIStackView new];
+    _content.translatesAutoresizingMaskIntoConstraints = NO;
+    _content.axis = UILayoutConstraintAxisVertical;
+    _content.alignment = UIStackViewAlignmentFill;
+    _content.spacing = 17;
+    [scroll addSubview:_content];
+
+    UIImage *brand = [self wq_cswAsset:@"csw-ios.png"];
+    if (brand) {
+        UIImageView *brandView = [[UIImageView alloc] initWithImage:brand];
+        brandView.translatesAutoresizingMaskIntoConstraints = NO;
+        brandView.contentMode = UIViewContentModeScaleAspectFit;
+        [_content addArrangedSubview:brandView];
+        [brandView.heightAnchor constraintEqualToConstant:92].active = YES;
+    }
+    UIImage *logo = [self wq_cswAsset:@"casawa-logo.png"];
+    if (logo) {
+        UIImageView *logoView = [[UIImageView alloc] initWithImage:logo];
+        logoView.translatesAutoresizingMaskIntoConstraints = NO;
+        logoView.contentMode = UIViewContentModeScaleAspectFit;
+        [_content addArrangedSubview:logoView];
+        [logoView.heightAnchor constraintEqualToConstant:105].active = YES;
+    }
+    UIImage *banner = [self wq_cswAsset:@"casawa-banner.png"];
+    if (banner) {
+        UIImageView *bannerView = [[UIImageView alloc] initWithImage:banner];
+        bannerView.translatesAutoresizingMaskIntoConstraints = NO;
+        bannerView.contentMode = UIViewContentModeScaleAspectFill;
+        bannerView.clipsToBounds = YES;
+        bannerView.layer.cornerRadius = 18;
+        bannerView.layer.borderWidth = 1;
+        bannerView.layer.borderColor = [UIColor colorWithWhite:1 alpha:0.12].CGColor;
+        [_content addArrangedSubview:bannerView];
+        [bannerView.heightAnchor constraintEqualToConstant:135].active = YES;
+    }
+
+    NSString *heading = @"Selecciona un juego";
+    NSString *caption = @"CASAWA EXTERNAL  •  ACCESS CONTROL";
+    NSArray<NSString *> *titles = @[@"Free Fire MAX", @"Free Fire", @"Otro"];
+    NSArray<NSString *> *symbols = @[@"gamecontroller.fill", @"gamecontroller.fill", @"square.grid.2x2.fill"];
+    if (_level == 1) {
+        heading = _game;
+        caption = @"SELECCIONA UNA CATEGORÍA";
+        titles = @[@"Aimbot", @"Hologramas", @"Otro"];
+        symbols = @[@"scope", @"sparkles", @"square.grid.2x2.fill"];
+    } else if (_level == 2) {
+        heading = @"Aimbot";
+        caption = _game.uppercaseString;
+        titles = @[@"SIN ANTENA", @"CON ANTENA"];
+        symbols = @[@"eye.slash.fill", @"eye.fill"];
+    } else if (_level >= 3) {
+        heading = _category.length ? _category : @"Contenido";
+        caption = _game.uppercaseString;
+        titles = @[@"Abrir panel web", @"Volver"];
+        symbols = @[@"globe", @"arrow.left"];
+    }
+
+    UILabel *title = [UILabel new];
+    title.text = heading;
+    title.textColor = UIColor.whiteColor;
+    title.font = [UIFont systemFontOfSize:30 weight:UIFontWeightHeavy];
+    title.textAlignment = NSTextAlignmentCenter;
+    title.numberOfLines = 2;
+    [_content addArrangedSubview:title];
+
+    UILabel *subtitle = [UILabel new];
+    subtitle.text = caption;
+    subtitle.textColor = [UIColor colorWithWhite:1 alpha:0.48];
+    subtitle.font = [UIFont systemFontOfSize:10 weight:UIFontWeightSemibold];
+    subtitle.textAlignment = NSTextAlignmentCenter;
+    subtitle.numberOfLines = 2;
+    [_content addArrangedSubview:subtitle];
+    [_content setCustomSpacing:18 afterView:subtitle];
+
+    for (NSUInteger i = 0; i < titles.count; i++) {
+        UIButton *button = [UIButton buttonWithType:UIButtonTypeSystem];
+        UIButtonConfiguration *cfg = [UIButtonConfiguration filledButtonConfiguration];
+        cfg.title = titles[i];
+        cfg.image = [UIImage systemImageNamed:symbols[i]];
+        cfg.imagePlacement = NSDirectionalRectEdgeLeading;
+        cfg.imagePadding = 13;
+        cfg.baseBackgroundColor = [UIColor colorWithWhite:0.075 alpha:1];
+        cfg.baseForegroundColor = UIColor.whiteColor;
+        cfg.cornerStyle = UIButtonConfigurationCornerStyleCapsule;
+        cfg.contentInsets = NSDirectionalEdgeInsetsMake(18, 22, 18, 22);
+        cfg.titleTextAttributesTransformer = ^NSDictionary<NSAttributedStringKey,id> *(NSDictionary<NSAttributedStringKey,id> *incoming) {
+            NSMutableDictionary *attrs = [incoming mutableCopy];
+            attrs[NSFontAttributeName] = [UIFont systemFontOfSize:19 weight:UIFontWeightSemibold];
+            return attrs;
+        };
+        button.configuration = cfg;
+        button.tag = (NSInteger)i;
+        [button addTarget:self action:@selector(wq_selectItem:) forControlEvents:UIControlEventTouchUpInside];
+        [_content addArrangedSubview:button];
+        [button.heightAnchor constraintEqualToConstant:64].active = YES;
+    }
+
+    UILabel *footer = [UILabel new];
+    footer.text = @"CSW  •  CASAWA EXTERNAL";
+    footer.textColor = [UIColor colorWithWhite:1 alpha:0.30];
+    footer.font = [UIFont systemFontOfSize:10 weight:UIFontWeightSemibold];
+    footer.textAlignment = NSTextAlignmentCenter;
+    [_content addArrangedSubview:footer];
+
+    [NSLayoutConstraint activateConstraints:@[
+        [scroll.topAnchor constraintEqualToAnchor:self.view.safeAreaLayoutGuide.topAnchor constant:8],
+        [scroll.bottomAnchor constraintEqualToAnchor:self.view.bottomAnchor],
+        [scroll.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor],
+        [scroll.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor],
+        [_content.topAnchor constraintEqualToAnchor:scroll.contentLayoutGuide.topAnchor constant:12],
+        [_content.bottomAnchor constraintEqualToAnchor:scroll.contentLayoutGuide.bottomAnchor constant:-24],
+        [_content.leadingAnchor constraintEqualToAnchor:scroll.contentLayoutGuide.leadingAnchor constant:22],
+        [_content.trailingAnchor constraintEqualToAnchor:scroll.contentLayoutGuide.trailingAnchor constant:-22],
+        [_content.widthAnchor constraintEqualToAnchor:scroll.frameLayoutGuide.widthAnchor constant:-44]
+    ]];
+}
+- (void)wq_selectItem:(UIButton *)sender
+{
+    NSInteger index = sender.tag;
+    if (_level == 0) {
+        NSString *game = @[@"Free Fire MAX", @"Free Fire", @"Otro"][index];
+        [self.navigationController pushViewController:
+            [[WQCSWMenuViewController alloc] initWithLevel:1 game:game category:nil] animated:YES];
+    } else if (_level == 1) {
+        NSString *category = @[@"Aimbot", @"Hologramas", @"Otro"][index];
+        NSInteger nextLevel = index == 0 ? 2 : 3;
+        [self.navigationController pushViewController:
+            [[WQCSWMenuViewController alloc] initWithLevel:nextLevel game:_game category:category] animated:YES];
+    } else if (_level == 2) {
+        NSString *mode = index == 0 ? @"SIN ANTENA" : @"CON ANTENA";
+        [self.navigationController pushViewController:
+            [[WQCSWMenuViewController alloc] initWithLevel:3 game:_game category:mode] animated:YES];
+    } else if (index == 0) {
+        [self wq_openPanel];
+    } else {
+        [self.navigationController popViewControllerAnimated:YES];
+    }
+}
+- (void)wq_openPanel
+{
+    [UIApplication.sharedApplication openURL:[NSURL URLWithString:@"https://9gn8b76wff.apps.bot-hosting.cloud/"]
+        options:@{} completionHandler:nil];
+}
+@end
+
 // CSW access screen. Keys are validated by the CASAWA EXTERNAL web service.
 @interface WQCSWVisualLoginViewController : UIViewController <UITextFieldDelegate>
 @end
@@ -14077,7 +14269,8 @@ static BOOL wq_ios_supported(void)
                     [strongSelf wq_showValidationError:@"La key fue validada, pero no se pudo abrir la aplicación. Reinicia CASAWA."];
                     return;
                 }
-                UIViewController *home = [WQPrismTabController new];
+                UIViewController *home = [[UINavigationController alloc] initWithRootViewController:
+                    [[WQCSWMenuViewController alloc] initWithLevel:0 game:nil category:nil]];
                 window.rootViewController = home;
                 [UIView transitionWithView:window duration:0.25 options:UIViewAnimationOptionTransitionCrossDissolve
                                 animations:nil completion:nil];
