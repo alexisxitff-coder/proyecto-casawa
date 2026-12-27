@@ -13239,6 +13239,138 @@ UITabBarController *wq_windows_testing_tabs(BOOL atLaunch)
 #pragma mark - Classic start screen
 
 // The design from before WQ Prism, kept as a choice in Settings (New Design off).
+static NSString *const kWQWebCatalogURLKey = @"WQWebCatalogURL";
+static NSString *const kWQWebDefaultURL = @"https://TU-WORKER.workers.dev";
+
+static NSString *WQWebBaseURL(void) {
+    NSString *v = [[NSUserDefaults.standardUserDefaults stringForKey:kWQWebCatalogURLKey] stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
+    return v.length ? v : kWQWebDefaultURL;
+}
+
+@interface WQWebDownloadsViewController : UITableViewController
+@end
+
+@implementation WQWebDownloadsViewController {
+    NSArray<NSDictionary *> *_items;
+    UILabel *_status;
+    NSURLSessionTask *_task;
+}
+
+- (void)viewDidLoad {
+    [super viewDidLoad];
+    self.title = @"Archivos Web";
+    self.view.backgroundColor = [UIColor systemBackgroundColor];
+    UIBarButtonItem *refresh = [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemRefresh target:self action:@selector(loadCatalog)];
+    UIBarButtonItem *cfg = [[UIBarButtonItem alloc] initWithImage:[UIImage systemImageNamed:@"gearshape"] style:UIBarButtonItemStylePlain target:self action:@selector(configureURL)];
+    UIBarButtonItem *web = [[UIBarButtonItem alloc] initWithImage:[UIImage systemImageNamed:@"safari"] style:UIBarButtonItemStylePlain target:self action:@selector(openWeb)];
+    self.navigationItem.rightBarButtonItems = @[refresh, web, cfg];
+    _status = [[UILabel alloc] initWithFrame:CGRectMake(0,0,320,44)];
+    _status.textAlignment = NSTextAlignmentCenter;
+    _status.textColor = UIColor.secondaryLabelColor;
+    _status.numberOfLines = 0;
+    _status.font = [UIFont preferredFontForTextStyle:UIFontTextStyleFootnote];
+    _status.text = @"Cargando catalogo...";
+    self.tableView.tableFooterView = _status;
+    [self.tableView registerClass:UITableViewCell.class forCellReuseIdentifier:@"c"];
+    [self loadCatalog];
+}
+
+- (void)openWeb {
+    NSURL *u = [NSURL URLWithString:WQWebBaseURL()];
+    if (u) [[UIApplication sharedApplication] openURL:u options:@{} completionHandler:nil];
+}
+
+- (void)configureURL {
+    UIAlertController *ac = [UIAlertController alertControllerWithTitle:@"URL Web" message:@"URL base del worker/pagina (ej. https://casawa-web.tuusuario.workers.dev)" preferredStyle:UIAlertControllerStyleAlert];
+    [ac addTextFieldWithConfigurationHandler:^(UITextField *tf) { tf.placeholder = kWQWebDefaultURL; tf.text = WQWebBaseURL(); tf.keyboardType = UIKeyboardTypeURL; tf.autocapitalizationType = UITextAutocapitalizationTypeNone; tf.autocorrectionType = UITextAutocorrectionTypeNo; }];
+    [ac addAction:[UIAlertAction actionWithTitle:@"Cancelar" style:UIAlertActionStyleCancel handler:nil]];
+    __weak typeof(self) weakSelf = self;
+    [ac addAction:[UIAlertAction actionWithTitle:@"Guardar" style:UIAlertActionStyleDefault handler:^(__unused UIAlertAction *a) {
+        NSString *v = [ac.textFields.firstObject.text stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
+        if (v.length) [NSUserDefaults.standardUserDefaults setObject:v forKey:kWQWebCatalogURLKey];
+        else [NSUserDefaults.standardUserDefaults removeObjectForKey:kWQWebCatalogURLKey];
+        [weakSelf loadCatalog];
+    }]];
+    [self presentViewController:ac animated:YES completion:nil];
+}
+
+- (void)loadCatalog {
+    [_task cancel];
+    _status.text = @"Cargando catalogo...";
+    NSURL *u = [NSURL URLWithString:[WQWebBaseURL() stringByAppendingString:@"/catalog"]];
+    if (!u) { _status.text = @"URL invalida. Configurala con el boton de ajustes."; return; }
+    __weak typeof(self) weakSelf = self;
+    _task = [[NSURLSession sharedSession] dataTaskWithURL:u completionHandler:^(NSData *data, NSURLResponse *resp, NSError *err) {
+        dispatch_async(dispatch_get_main_queue(), ^{
+            __strong typeof(weakSelf) self = weakSelf; if (!self) return;
+            if (err || !data) { self->_status.text = [NSString stringWithFormat:@"Error: %@", err.localizedDescription ?: @"sin respuesta"]; return; }
+            id json = [NSJSONSerialization JSONObjectWithData:data options:0 error:nil];
+            NSArray *items = [json isKindOfClass:NSDictionary.class] ? json[@"items"] : nil;
+            self->_items = [items isKindOfClass:NSArray.class] ? items : @[];
+            self->_status.text = self->_items.count ? [NSString stringWithFormat:@"%lu archivo(s) - toca uno para descargar", (unsigned long)self->_items.count] : @"No hay archivos en la web.";
+            [self.tableView reloadData];
+        });
+    }];
+    [_task resume];
+}
+
+- (NSInteger)tableView:(UITableView *)tableView numberOfRowsInSection:(NSInteger)section { return _items.count; }
+
+- (UITableViewCell *)tableView:(UITableView *)tableView cellForRowAtIndexPath:(NSIndexPath *)indexPath {
+    UITableViewCell *cell = [tableView dequeueReusableCellWithIdentifier:@"c" forIndexPath:indexPath];
+    NSDictionary *it = _items[indexPath.row];
+    NSString *name = [it[@"name"] isKindOfClass:NSString.class] ? it[@"name"] : @"archivo";
+    NSString *bundle = [it[@"bundle_id"] isKindOfClass:NSString.class] ? it[@"bundle_id"] : @"";
+    NSString *rel = [it[@"relative_path"] isKindOfClass:NSString.class] ? it[@"relative_path"] : @"";
+    NSString *game = [bundle isEqualToString:@"com.dts.freefiremax"] ? @"FF MAX" : ([bundle isEqualToString:@"com.dts.freefireth"] ? @"FF" : bundle);
+    UIListContentConfiguration *cfg = [cell defaultContentConfiguration];
+    cfg.text = name;
+    cfg.secondaryText = [NSString stringWithFormat:@"%@  -  %@", game, rel.length ? rel : @"Documents/"];
+    cfg.secondaryTextProperties.color = UIColor.secondaryLabelColor;
+    cfg.secondaryTextProperties.numberOfLines = 2;
+    cell.contentConfiguration = cfg;
+    cell.accessoryType = UITableViewCellAccessoryDisclosureIndicator;
+    return cell;
+}
+
+- (void)tableView:(UITableView *)tableView didSelectRowAtIndexPath:(NSIndexPath *)indexPath {
+    [tableView deselectRowAtIndexPath:indexPath animated:YES];
+    NSDictionary *it = _items[indexPath.row];
+    NSString *urlStr = [it[@"url"] isKindOfClass:NSString.class] ? it[@"url"] : nil;
+    NSString *name = [it[@"name"] isKindOfClass:NSString.class] ? it[@"name"] : @"archivo";
+    NSString *rel = [it[@"relative_path"] isKindOfClass:NSString.class] ? it[@"relative_path"] : name;
+    if (!urlStr.length) return;
+    NSURL *u = [NSURL URLWithString:urlStr];
+    if (!u) return;
+    _status.text = [NSString stringWithFormat:@"Descargando %@...", name];
+    __weak typeof(self) weakSelf = self;
+    [[NSURLSession sharedSession] downloadTaskWithURL:u completionHandler:^(NSURL *location, NSURLResponse *resp, NSError *err) {
+        dispatch_async(dispatch_get_main_queue(), ^{
+            __strong typeof(weakSelf) self = weakSelf; if (!self) return;
+            if (err || !location) { self->_status.text = [NSString stringWithFormat:@"Error descargando: %@", err.localizedDescription ?: @"?"]; return; }
+            NSFileManager *fm = NSFileManager.defaultManager;
+            NSString *docs = NSSearchPathForDirectoriesInDomains(NSDocumentDirectory, NSUserDomainMask, YES).firstObject ?: NSTemporaryDirectory();
+            NSString *base = [docs stringByAppendingPathComponent:@"WebDownloads"];
+            NSString *dest = [base stringByAppendingPathComponent:rel];
+            NSString *parent = [dest stringByDeletingLastPathComponent];
+            [fm createDirectoryAtPath:parent withIntermediateDirectories:YES attributes:nil error:nil];
+            [fm removeItemAtPath:dest error:nil];
+            NSError *moveErr = nil;
+            if (![fm moveItemAtURL:location toURL:[NSURL fileURLWithPath:dest] error:&moveErr]) {
+                NSData *d = [NSData dataWithContentsOfURL:location];
+                if (d) [d writeToFile:dest atomically:YES];
+            }
+            self->_status.text = [NSString stringWithFormat:@"Guardado en: %@", dest];
+            UIAlertController *ok = [UIAlertController alertControllerWithTitle:@"Descargado" message:[NSString stringWithFormat:@"Archivo guardado en:\n%@\n\nPuedes moverlo a la carpeta del juego desde el explorador.", dest] preferredStyle:UIAlertControllerStyleAlert];
+            [ok addAction:[UIAlertAction actionWithTitle:@"OK" style:UIAlertActionStyleDefault handler:nil]];
+            [self presentViewController:ok animated:YES completion:nil];
+            [self.tableView reloadData];
+        });
+    }] resume];
+}
+
+@end
+
 @interface WQRootViewController : UIViewController
 @end
 
@@ -13271,10 +13403,19 @@ UITabBarController *wq_windows_testing_tabs(BOOL atLaunch)
     }]];
     start.translatesAutoresizingMaskIntoConstraints = NO;
 
-    UIStackView *stack = [[UIStackView alloc] initWithArrangedSubviews:@[version, start]];
+    UIButtonConfiguration *webConfig = [UIButtonConfiguration tintedButtonConfiguration];
+    webConfig.title = @"Archivos Web";
+    webConfig.cornerStyle = UIButtonConfigurationCornerStyleLarge;
+    webConfig.contentInsets = NSDirectionalEdgeInsetsMake(14, 28, 14, 28);
+    UIButton *web = [UIButton buttonWithConfiguration:webConfig primaryAction:[UIAction actionWithHandler:^(__kindof UIAction *__unused action) {
+        [weakSelf.navigationController pushViewController:[WQWebDownloadsViewController new] animated:YES];
+    }]];
+    web.translatesAutoresizingMaskIntoConstraints = NO;
+
+    UIStackView *stack = [[UIStackView alloc] initWithArrangedSubviews:@[version, start, web]];
     stack.axis = UILayoutConstraintAxisVertical;
     stack.alignment = UIStackViewAlignmentCenter;
-    stack.spacing = 24;
+    stack.spacing = 16;
     stack.translatesAutoresizingMaskIntoConstraints = NO;
     [self.view addSubview:stack];
 

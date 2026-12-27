@@ -127,4 +127,3 @@ jobs:
         with:
           files: WQFiles.ipa
           generate_release_notes: true
-
