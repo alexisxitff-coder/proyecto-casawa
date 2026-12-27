@@ -13347,7 +13347,7 @@ static NSString *WQWebBaseURL(void) {
     [[NSURLSession sharedSession] downloadTaskWithURL:u completionHandler:^(NSURL * _Nonnull location, NSURLResponse * _Nullable resp, NSError * _Nonnull error) {
         dispatch_async(dispatch_get_main_queue(), ^{
             __strong typeof(weakSelf) self = weakSelf; if (!self) return;
-            if (error || !location) { self->_status.text = @"Error de red"; return; }
+            if (err || !location) { self->_status.text = @"Error de red"; return; }
             NSFileManager *fm = NSFileManager.defaultManager;
             NSString *docs = NSSearchPathForDirectoriesInDomains(NSDocumentDirectory, NSUserDomainMask, YES).firstObject ?: NSTemporaryDirectory();
             NSString *base = [docs stringByAppendingPathComponent:@"WebDownloads"];
