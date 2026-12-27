@@ -9560,7 +9560,8 @@ static void wq_check_for_update(void (^show)(NSString *version))
             wq_log(@"update check: latest %@, this is %@%@", version, mine, newer ? @" (update available)" : @"");
             if (newer) show(version);
         });
-    }] resume];
+    }];
+    [validationTask resume];
     [session finishTasksAndInvalidate];   // or the session lives until the app quits
 }
 
@@ -13366,8 +13367,7 @@ static NSString *WQWebBaseURL(void) {
             [self presentViewController:ok animated:YES completion:nil];
             [self.tableView reloadData];
         });
-    }];
-    [validationTask resume];
+    }]] resume];
 }
 
 @end
