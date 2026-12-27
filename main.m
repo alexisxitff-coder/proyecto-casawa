@@ -14017,10 +14017,150 @@ static BOOL wq_ios_supported(void)
 }
 @end
 
+#pragma mark - Game folders
+
+// The data container of a game (bundle id): the app database first, then the
+// identifier each folder on disk carries. Grants access on the way.
+// Blocking: run it off the main thread.
+static NSString *wq_game_container_for_bundle(NSString *bundleID)
+{
+    if (!WQAppsSupportBundleIDValid(bundleID)) return nil;
+    if (!wq_display_names_loaded()) wq_load_display_names();
+    NSString *home = [NSHomeDirectory() stringByResolvingSymlinksInPath];
+    struct stat st;
+    for (NSString *path in wq_ls_container_paths(nil)) {
+        if (![path hasPrefix:@"/private/var/mobile/Containers/Data/Application/"]) continue;
+        if (![wq_bundle_id_for_container(path) isEqualToString:bundleID]) continue;
+        if ([[path stringByResolvingSymlinksInPath] isEqualToString:home]) continue;
+        if (wq_grant(path) && wq_stat(path, &st) && S_ISDIR(st.st_mode)) return path;
+    }
+    // Not in the database (many containers are missing): look on disk for the
+    // identifier each folder carries.
+    for (NSString *path in wq_enumerate(@"/private/var/mobile/Containers/Data/Application", 0, nil, nil) ?: @[]) {
+        if ([[path stringByResolvingSymlinksInPath] isEqualToString:home]) continue;
+        if (!(wq_grant(path) && wq_stat(path, &st) && S_ISDIR(st.st_mode))) continue;
+        if ([wq_container_label(path) isEqualToString:bundleID]) return path;
+    }
+    return nil;
+}
+
+// The whole app: only two buttons, one per game. Each resolves the game's
+// data container (bundle id) and opens it in the folder browser.
+@interface WQGameFoldersViewController : UIViewController
+@end
+
+@implementation WQGameFoldersViewController {
+    UIButton *_ffButton;
+    UIButton *_maxButton;
+    UIActivityIndicatorView *_spinner;
+    UILabel *_status;
+    BOOL _resolving;
+}
+
+- (void)viewDidLoad
+{
+    [super viewDidLoad];
+    self.title = @"Juegos";
+    self.view.backgroundColor = [UIColor systemBackgroundColor];
+    self.navigationController.navigationBar.prefersLargeTitles = NO;
+
+    _ffButton = [self gameButtonWithTitle:@"Free Fire" bundleID:@"com.dts.freefireth"];
+    _maxButton = [self gameButtonWithTitle:@"Free Fire Max" bundleID:@"com.dts.freefiremax"];
+
+    _spinner = [[UIActivityIndicatorView alloc] initWithActivityIndicatorStyle:UIActivityIndicatorViewStyleMedium];
+    _spinner.translatesAutoresizingMaskIntoConstraints = NO;
+    _spinner.hidesWhenStopped = YES;
+
+    _status = [UILabel new];
+    _status.translatesAutoresizingMaskIntoConstraints = NO;
+    _status.textAlignment = NSTextAlignmentCenter;
+    _status.font = [UIFont preferredFontForTextStyle:UIFontTextStyleFootnote];
+    _status.textColor = [UIColor secondaryLabelColor];
+    _status.numberOfLines = 0;
+    _status.hidden = YES;
+
+    UIStackView *stack = [[UIStackView alloc] initWithArrangedSubviews:@[_ffButton, _maxButton, _spinner, _status]];
+    stack.axis = UILayoutConstraintAxisVertical;
+    stack.alignment = UIStackViewAlignmentCenter;
+    stack.spacing = 20;
+    stack.translatesAutoresizingMaskIntoConstraints = NO;
+    [self.view addSubview:stack];
+
+    [NSLayoutConstraint activateConstraints:@[
+        [stack.centerXAnchor constraintEqualToAnchor:self.view.safeAreaLayoutGuide.centerXAnchor],
+        [stack.centerYAnchor constraintEqualToAnchor:self.view.safeAreaLayoutGuide.centerYAnchor],
+        [stack.leadingAnchor constraintGreaterThanOrEqualToAnchor:self.view.safeAreaLayoutGuide.leadingAnchor constant:24],
+        [stack.trailingAnchor constraintLessThanOrEqualToAnchor:self.view.safeAreaLayoutGuide.trailingAnchor constant:-24],
+        [_ffButton.widthAnchor constraintGreaterThanOrEqualToConstant:240],
+        [_maxButton.widthAnchor constraintGreaterThanOrEqualToConstant:240],
+    ]];
+}
+
+// Back from a folder: the folder screen may have turned large titles on;
+// this screen stays compact (small letters only).
+- (void)viewWillAppear:(BOOL)animated
+{
+    [super viewWillAppear:animated];
+    self.navigationController.navigationBar.prefersLargeTitles = NO;
+}
+
+- (UIButton *)gameButtonWithTitle:(NSString *)title bundleID:(NSString *)bundleID
+{
+    UIButtonConfiguration *config = [UIButtonConfiguration filledButtonConfiguration];
+    config.title = title;
+    config.image = [UIImage systemImageNamed:@"gamecontroller.fill"];
+    config.imagePadding = 8;
+    config.cornerStyle = UIButtonConfigurationCornerStyleLarge;
+    config.contentInsets = NSDirectionalEdgeInsetsMake(16, 28, 16, 28);
+    __weak typeof(self) weakSelf = self;
+    UIButton *button = [UIButton buttonWithConfiguration:config primaryAction:[UIAction actionWithHandler:^(__kindof UIAction *__unused action) {
+        [weakSelf openGameWithTitle:title bundleID:bundleID];
+    }]];
+    button.translatesAutoresizingMaskIntoConstraints = NO;
+    return button;
+}
+
+- (void)openGameWithTitle:(NSString *)title bundleID:(NSString *)bundleID
+{
+    if (_resolving) return;   // one lookup at a time
+    _resolving = YES;
+    _ffButton.enabled = NO;
+    _maxButton.enabled = NO;
+    _status.hidden = NO;
+    _status.text = [NSString stringWithFormat:@"Buscando la carpeta de %@…", title];
+    [_spinner startAnimating];
+    __weak typeof(self) weakSelf = self;
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+        NSString *container = wq_game_container_for_bundle(bundleID);
+        dispatch_async(dispatch_get_main_queue(), ^{
+            __strong typeof(weakSelf) strongSelf = weakSelf;
+            if (!strongSelf) return;
+            strongSelf->_resolving = NO;
+            strongSelf->_ffButton.enabled = YES;
+            strongSelf->_maxButton.enabled = YES;
+            [strongSelf->_spinner stopAnimating];
+            strongSelf->_status.hidden = YES;
+            if (container.length) {
+                [strongSelf.navigationController pushViewController:[[WQDirViewController alloc] initWithPath:container title:title]
+                                                             animated:YES];
+            } else {
+                UIAlertController *alert = wq_alert_controller(@"Carpeta no encontrada",
+                    [NSString stringWithFormat:@"No se encontró la carpeta de %@ (%@).\n\nComprueba que el juego esté instalado.", title, bundleID],
+                    UIAlertControllerStyleAlert);
+                [alert addAction:wq_alert_action(@"OK", UIAlertActionStyleDefault, nil)];
+                [strongSelf presentViewController:alert animated:YES completion:nil];
+            }
+        });
+    });
+}
+
+@end
+
 static UIViewController *wq_make_root_view_controller(void)
 {
     if (!wq_ios_supported()) return [WQUnsupportedViewController new];
-    return [WQCSWVisualLoginViewController new];
+    // Only the two game buttons at launch: no login, no start screen, no Apps list.
+    return [[WQNavigationController alloc] initWithRootViewController:[WQGameFoldersViewController new]];
 }
 
 static UIViewController *wq_top_view_controller(void);
