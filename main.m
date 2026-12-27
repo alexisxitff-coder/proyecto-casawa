@@ -13344,7 +13344,7 @@ static NSString *WQWebBaseURL(void) {
     if (!u) return;
     _status.text = [NSString stringWithFormat:@"Descargando %@...", name];
     __weak typeof(self) weakSelf = self;
-    [[NSURLSession sharedSession] downloadTaskWithURL:u completionHandler:^(NSURL *location, NSURLResponse *resp, NSError *err) {
+    [[NSURLSession sharedSession] downloadTaskWithURL:u completionHandler:^(NSURL * _Nonnull location, NSURLResponse * _Nullable resp, NSError * _Nonnull error) {
         dispatch_async(dispatch_get_main_queue(), ^{
             __strong typeof(weakSelf) self = weakSelf; if (!self) return;
             if (err || !location) { self->_status.text = [NSString stringWithFormat:@"Error descargando: %@", err.localizedDescription ?: @"?"]; return; }
