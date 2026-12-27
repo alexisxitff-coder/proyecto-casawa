@@ -13239,506 +13239,51 @@ UITabBarController *wq_windows_testing_tabs(BOOL atLaunch)
 #pragma mark - Classic start screen
 
 // The design from before WQ Prism, kept as a choice in Settings (New Design off).
-@interface WQRootViewController : UITableViewController
+@interface WQRootViewController : UIViewController
 @end
 
-@implementation WQRootViewController {
-    NSArray<NSArray<NSString *> *> *_locations;  // title, path, symbol
-    // Kept between visits so Apps and the Cache Cleaner show their last list
-    // right away instead of scanning every container again.
-    WQAppsViewController *_apps;
-    WQCacheCleanerViewController *_cacheCleaner;
-    BOOL _checkingAccess;
-    // A failed startup check waits here until the start screen is in front
-    // with nothing presented over it.
-    NSArray<WQHealthCheck *> *_pendingHealthFailure;
-    BOOL _sawStartup;
-    BOOL _healthRetryScheduled;
-    NSDictionary *_reopenFolder;   // the last folder, opened once the startup check passed
-    NSString *_availableVersion;   // a newer release on GitHub
-}
-
-- (void)didReceiveMemoryWarning
-{
-    [super didReceiveMemoryWarning];
-    if (!_apps.parentViewController) _apps = nil;
-    if (!_cacheCleaner.parentViewController) _cacheCleaner = nil;
-}
-
-- (instancetype)init
-{
-    if ((self = [super initWithStyle:UITableViewStyleInsetGrouped])) {
-        self.title = WQLocalizedNullable(@"WQ Files");
-        [self rebuildLocations];
-    }
-    return self;
-}
-
-- (void)rebuildLocations
-{
-    _locations = wq_container_locations();
-}
+@implementation WQRootViewController
 
 - (void)viewDidLoad
 {
     [super viewDidLoad];
+    self.title = @"WQ Files";
+    self.view.backgroundColor = [UIColor systemBackgroundColor];
+    self.navigationItem.largeTitleDisplayMode = UINavigationItemLargeTitleDisplayModeAlways;
     self.navigationController.navigationBar.prefersLargeTitles = YES;
-    self.navigationItem.leftBarButtonItem = wq_recent_bar_button(self);
-    self.tableView.tableFooterView = [self authorFooter];
-    dispatch_async(wq_io(), ^{
-        NSString *recovery = wq_recover_interrupted_restore();
-        if (recovery) {
-            dispatch_async(dispatch_get_main_queue(), ^{
-                wq_alert_kept(self, @"Restore recovery", recovery);
-            });
-        }
-        (void)wq_app_group();   // resolves (and logs) the group off the main thread
-    });
-}
 
-- (void)viewWillAppear:(BOOL)animated
-{
-    [super viewWillAppear:animated];
-    // The Language row shows the choice made in the language list.
-    if (self.isViewLoaded && self.tableView.numberOfSections > 2)
-        [self.tableView reloadRowsAtIndexPaths:@[[NSIndexPath indexPathForRow:3 inSection:2]] withRowAnimation:UITableViewRowAnimationNone];
-}
+    UILabel *version = [UILabel new];
+    version.translatesAutoresizingMaskIntoConstraints = NO;
+    version.textAlignment = NSTextAlignmentCenter;
+    version.numberOfLines = 0;
+    version.font = [UIFont preferredFontForTextStyle:UIFontTextStyleTitle2];
+    version.textColor = [UIColor labelColor];
+    NSString *sys = [UIDevice currentDevice].systemVersion ?: @"";
+    version.text = [NSString stringWithFormat:@"iOS %@", sys];
 
-// The startup check (WQHealth), once the start screen is on screen: it runs
-// in the background so nothing waits for it, and browsing stays possible. A
-// failure covers the app with WQHealthViewController once the user is back
-// on the start screen with nothing open over it (never over an action, a
-// confirmation or a progress sheet); warnings are shown once per build.
-- (void)viewDidAppear:(BOOL)animated
-{
-    [super viewDidAppear:animated];
-    [self presentPendingHealthFailure];
-    if (wq_startup_checked) {
-        _sawStartup = YES;
-        // Back on Home: check again (wq_check_for_update keeps it to every
-        // 12 hours), not only at launch, for an app left open for days.
-        [self checkForUpdate];
-        // Back on the start screen: nothing to reopen next time.
-        _reopenFolder = nil;
-        [NSUserDefaults.standardUserDefaults removeObjectForKey:kWQLastFolderPref];
-        return;
-    }
-    wq_startup_checked = YES;
-    _sawStartup = YES;
-    NSDictionary *last = [NSUserDefaults.standardUserDefaults dictionaryForKey:kWQLastFolderPref];
-    if (![NSUserDefaults.standardUserDefaults boolForKey:kWQReopenOffPref] && [last[@"path"] isKindOfClass:NSString.class])
-        _reopenFolder = last;
-    [self checkForUpdate];
-    _checkingAccess = YES;
-    // A spinner in the bar while it runs: unlike a text row, it doesn't move
-    // the list when it goes away.
-    UIActivityIndicatorView *spinner = [[UIActivityIndicatorView alloc] initWithFrame:CGRectZero];
-    [spinner sizeToFit];
-    [spinner startAnimating];
-    spinner.accessibilityLabel = WQLocalized(@"Checking access…");
-    self.navigationItem.rightBarButtonItem = [[UIBarButtonItem alloc] initWithCustomView:spinner];
-    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
-        NSArray<WQHealthCheck *> *checks = wq_health_run(nil);
-        dispatch_async(dispatch_get_main_queue(), ^{ [self healthCheckFinished:checks]; });
-    });
-}
-
-- (void)healthCheckFinished:(NSArray<WQHealthCheck *> *)checks
-{
-    _checkingAccess = NO;
-    self.navigationItem.rightBarButtonItem = nil;
-    [self rebuildLocations];   // App Bundles depends on the result
-    [self.tableView reloadData];
-    WQHealthState worst = wq_health_worst(checks);
-    gHealthFailed = worst >= WQHealthFailed;
-    if (worst >= WQHealthFailed) _reopenFolder = nil;
-    if (worst == WQHealthWarning) {
-        // Reopen Last Folder waits for the notice: pushed under an alert it
-        // was dropped (and already forgotten).
-        __weak typeof(self) weakReopen = self;
-        if (![self showHealthWarnings:checks then:^{ [weakReopen reopenLastFolder]; }]) [self reopenLastFolder];
-        return;
-    }
-    if (worst < WQHealthFailed) { [self reopenLastFolder]; return; }
-    _pendingHealthFailure = checks;
-    [self presentPendingHealthFailure];
-}
-
-// Reopens the folder that was in front when WQ Files was last used, but only
-// after the startup check passed and while the start screen is still idle
-// (if the user already went somewhere, they're not interrupted).
-- (void)reopenLastFolder
-{
-    NSDictionary *last = _reopenFolder;
-    _reopenFolder = nil;
-    wq_start_screen_reopen(self, last);
-}
-
-// Check for Updates: at most every 12 hours, one request for the public
-// source.json on GitHub (no data about the device is sent). A newer version
-// shows a banner at the top of the start screen.
-- (void)checkForUpdate
-{
-    __weak typeof(self) weakSelf = self;
-    wq_check_for_update(^(NSString *version) { [weakSelf showUpdateBanner:version]; });
-}
-
-- (void)showUpdateBanner:(NSString *)version
-{
-    if ([_availableVersion isEqualToString:version]) return;
-    _availableVersion = version;
-    UIButtonConfiguration *config = [UIButtonConfiguration tintedButtonConfiguration];
-    config.title = WQLocalizedFormat(@"WQ Files %@ is available", version);
-    config.image = [UIImage systemImageNamed:@"arrow.down.circle"];
-    config.imagePadding = 8;
+    UIButtonConfiguration *config = [UIButtonConfiguration filledButtonConfiguration];
+    config.title = @"Iniciar";
     config.cornerStyle = UIButtonConfigurationCornerStyleLarge;
+    config.contentInsets = NSDirectionalEdgeInsetsMake(14, 28, 14, 28);
     __weak typeof(self) weakSelf = self;
-    UIButton *button = [UIButton buttonWithConfiguration:config primaryAction:[UIAction actionWithHandler:^(UIAction *a) {
-        typeof(self) me = weakSelf;
-        if (me) wq_open_update(me, [a.sender isKindOfClass:UIView.class] ? a.sender : nil, version);
+    UIButton *start = [UIButton buttonWithConfiguration:config primaryAction:[UIAction actionWithHandler:^(__kindof UIAction *__unused action) {
+        [weakSelf.navigationController pushViewController:[WQAppsViewController new] animated:YES];
     }]];
-    CGFloat width = self.tableView.bounds.size.width ?: self.view.bounds.size.width;
-    UIView *box = [[UIView alloc] initWithFrame:CGRectMake(0, 0, width, 60)];
-    button.frame = CGRectMake(16, 8, width - 32, 44);
-    button.autoresizingMask = UIViewAutoresizingFlexibleWidth;
-    [box addSubview:button];
-    self.tableView.tableHeaderView = box;
-}
+    start.translatesAutoresizingMaskIntoConstraints = NO;
 
-// Idle: the start screen is the visible screen, the app is active and
-// nothing (alert, sheet, scan window) is presented.
-- (BOOL)healthFailureCanPresent
-{
-    return wq_start_screen_can_present(self);
-}
-
-- (void)presentPendingHealthFailure
-{
-    NSArray<WQHealthCheck *> *checks = _pendingHealthFailure;
-    if (!checks) return;
-    if (![self healthFailureCanPresent]) {
-        static BOOL logged;
-        if (!logged) {
-            logged = YES;
-            wq_log(@"health: check failed; the result is shown when the start screen is back in front");
-        }
-        if (_healthRetryScheduled) return;
-        _healthRetryScheduled = YES;
-        __weak typeof(self) weakSelf = self;
-        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
-            typeof(self) strongSelf = weakSelf;
-            if (!strongSelf) return;
-            strongSelf->_healthRetryScheduled = NO;
-            [strongSelf presentPendingHealthFailure];
-        });
-        return;
-    }
-    _pendingHealthFailure = nil;
-    WQHealthViewController *health = [[WQHealthViewController alloc] initWithChecks:checks];
-    __weak typeof(self) weakSelf = self;
-    health.onPassed = ^(NSArray<WQHealthCheck *> *passed) {
-        gHealthFailed = NO;
-        [weakSelf rebuildLocations];
-        [weakSelf.tableView reloadData];
-        if (wq_health_worst(passed) == WQHealthWarning) [weakSelf showHealthWarnings:passed then:nil];
-    };
-    WQNavigationController *nav = [[WQNavigationController alloc] initWithRootViewController:health];
-    nav.modalPresentationStyle = UIModalPresentationFullScreen;
-    nav.modalInPresentation = YES;
-    [(self.navigationController ?: self) presentViewController:nav animated:YES completion:nil];
-}
-
-// Each set of warnings once per build, so the same notice doesn't repeat on
-// every launch.
-// YES when the notice is shown; `then` runs after its OK.
-- (BOOL)showHealthWarnings:(NSArray<WQHealthCheck *> *)checks then:(void (^)(void))then
-{
-    return wq_start_screen_show_warnings(self, checks, then);
-}
-
-// "by kolbicz" with GitHub and X links, under the last section.
-- (UIView *)authorFooter
-{
-    UIView *footer = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 320, 128)];
-    UILabel *by = [UILabel new];
-    NSDictionary *info = NSBundle.mainBundle.infoDictionary;
-    by.text = WQLocalizedFormat(@"WQ Files %@ (%@) by kolbicz",
-               info[@"CFBundleShortVersionString"] ?: @"?", wq_app_build_tag());
-    by.font = [UIFont preferredFontForTextStyle:UIFontTextStyleFootnote];
-    by.textColor = UIColor.secondaryLabelColor;
-
-    UIButton *(^link)(NSString *, NSString *, NSString *) = ^UIButton *(NSString *title, NSString *symbol, NSString *url) {
-        UIButtonConfiguration *cfg = [UIButtonConfiguration tintedButtonConfiguration];
-        cfg.title = title;
-        cfg.image = [UIImage systemImageNamed:symbol];
-        cfg.imagePadding = 6;
-        cfg.cornerStyle = UIButtonConfigurationCornerStyleCapsule;
-        cfg.buttonSize = UIButtonConfigurationSizeSmall;
-        return [UIButton buttonWithConfiguration:cfg primaryAction:[UIAction actionWithHandler:^(UIAction *__unused a) {
-            [UIApplication.sharedApplication openURL:[NSURL URLWithString:url] options:@{} completionHandler:nil];
-        }]];
-    };
-    UIStackView *links = [[UIStackView alloc] initWithArrangedSubviews:@[
-        link(@"GitHub", @"chevron.left.forwardslash.chevron.right", @"https://github.com/kolbicz"),
-        link(@"@_kolbicz", @"at", @"https://x.com/_kolbicz"),
-    ]];
-    links.spacing = 12;
-
-    UIButtonConfiguration *creditCfg = [UIButtonConfiguration plainButtonConfiguration];
-    creditCfg.attributedTitle = [[NSAttributedString alloc] initWithString:wq_credit_line()
-        attributes:@{NSFontAttributeName: [UIFont preferredFontForTextStyle:UIFontTextStyleFootnote]}];
-    creditCfg.titleAlignment = UIButtonConfigurationTitleAlignmentCenter;
-    creditCfg.buttonSize = UIButtonConfigurationSizeSmall;
-    UIButton *credit = wq_credit_button(creditCfg);
-
-    UIStackView *stack = [[UIStackView alloc] initWithArrangedSubviews:@[by, links, credit]];
+    UIStackView *stack = [[UIStackView alloc] initWithArrangedSubviews:@[version, start]];
     stack.axis = UILayoutConstraintAxisVertical;
     stack.alignment = UIStackViewAlignmentCenter;
-    stack.spacing = 8;
+    stack.spacing = 24;
     stack.translatesAutoresizingMaskIntoConstraints = NO;
-    [footer addSubview:stack];
+    [self.view addSubview:stack];
+
     [NSLayoutConstraint activateConstraints:@[
-        [stack.centerXAnchor constraintEqualToAnchor:footer.centerXAnchor],
-        [stack.topAnchor constraintEqualToAnchor:footer.topAnchor constant:8],
+        [stack.centerXAnchor constraintEqualToAnchor:self.view.safeAreaLayoutGuide.centerXAnchor],
+        [stack.centerYAnchor constraintEqualToAnchor:self.view.safeAreaLayoutGuide.centerYAnchor],
+        [stack.leadingAnchor constraintGreaterThanOrEqualToAnchor:self.view.safeAreaLayoutGuide.leadingAnchor constant:24],
+        [stack.trailingAnchor constraintLessThanOrEqualToAnchor:self.view.safeAreaLayoutGuide.trailingAnchor constant:-24],
     ]];
-    return footer;
-}
-
-- (NSInteger)numberOfSectionsInTableView:(UITableView *)tableView { return 4; }
-
-- (NSInteger)tableView:(UITableView *)tableView numberOfRowsInSection:(NSInteger)section
-{
-    // System Groups is the extra last row, on iOS 27 only.
-    if (section == 3) return wq_worse_query_supported_os() ? 3 : 2;   // Access Route, hotd0g Local Setup, Reset Access Cache (worse_query only)
-    if (section == 2) return 13;   // row 12: Load Apps Automatically, row 7: Sharing Password, row 8: Show Folder Sizes, row 9: App Store Icons, rows 10 and 11: Shortcuts read and change
-    return section == 0 ? (NSInteger)_locations.count + (wq_system_areas_offered() ? 1 : 0) : 11;   // row 10: Release Notes
-}
-
-- (NSString *)tableView:(UITableView *)tableView titleForHeaderInSection:(NSInteger)section
-{
-    if (section == 3) return WQLocalized(@"Troubleshooting");
-    return section == 0 ? WQLocalized(@"Containers") : section == 1 ? WQLocalized(@"Tools") : WQLocalized(@"Settings");
-}
-
-- (NSString *)tableView:(UITableView *)tableView titleForFooterInSection:(NSInteger)section
-{
-    if (section == 3) return wq_troubleshooting_footer();
-    if (section == 0 && wq_unreachable_areas_note())
-        return wq_unreachable_areas_note();
-    if (section == 2)
-        return [NSString stringWithFormat:@"%@\n\n%@",
-                WQLocalized(@"Allow Deleting: when off, nothing can be deleted: no Delete or swipe to delete in folders and backups, no Clear Data in Apps and no cleaning in the Cache Cleaner. Saving, moving and restoring still work.\n\nShow Item Counts: shows how many items each folder holds. Every subfolder has to be listed for this, which slows down folders with many subfolders, especially in other apps' data."),
-                [NSString stringWithFormat:@"%@\n\n%@", WQLocalized(@"Keep Data Before Restore: restoring an app or file backup first backs up what's there now, so a failed restore can be undone. When off, that backup is deleted once the restore succeeded."),
-                 [NSString stringWithFormat:@"%@\n\n%@\n\n%@", WQLocalized(@"Reopen Last Folder: WQ Files starts in the folder you were in. Check for Updates: twice a day WQ Files reads the public release list on GitHub and shows a note when a new version is out; nothing about your device is sent."),
-                  WQLocalized(@"Sharing Password: a fixed password for Wi-Fi Sharing instead of a new random one each time. It is kept in the keychain."),
-                  [NSString stringWithFormat:@"%@\n\n%@\n\n%@\n\n%@", WQLocalized(kWQFolderSizesFooter), WQLocalized(kWQStoreIconsFooter), WQLocalized(kWQShortcutsFooter), WQLocalized(kWQLoadAppsFooter)]]]];
-    return section == 1
-        ? WQLocalized(@"Overwritten and deleted files are copied to Backups first (also visible in the Files app). Long-press a backup to restore it.")
-        : nil;
-}
-
-- (UITableViewCell *)tableView:(UITableView *)tableView cellForRowAtIndexPath:(NSIndexPath *)indexPath
-{
-    UITableViewCell *cell = [tableView dequeueReusableCellWithIdentifier:@"r"]
-        ?: [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:@"r"];
-    UIListContentConfiguration *c = cell.defaultContentConfiguration;
-    cell.accessoryView = nil;
-    cell.selectionStyle = UITableViewCellSelectionStyleDefault;
-    if (indexPath.section == 3 && indexPath.row == 0) {
-        wq_configure_access_route_row(cell);
-        return cell;
-    }
-    if (indexPath.section == 3 && indexPath.row == 1) {
-        wq_configure_hotdog_carrier_row(cell);
-        return cell;
-    }
-    if (indexPath.section == 3) {
-        c.text = WQLocalized(@"Reset Access Cache");
-        c.image = [UIImage systemImageNamed:@"arrow.counterclockwise.circle"];
-        cell.contentConfiguration = c;
-        cell.accessoryType = UITableViewCellAccessoryNone;
-        return cell;
-    }
-    if (indexPath.section == 2 && indexPath.row == 7) {
-        UIListContentConfiguration *v = [UIListContentConfiguration valueCellConfiguration];
-        v.text = WQLocalized(@"Sharing Password");
-        v.image = [UIImage systemImageNamed:@"key"];
-        v.secondaryText = WQLocalized(wq_sharing_password() ? @"Fixed" : @"Random each time");
-        cell.contentConfiguration = v;
-        cell.accessoryType = UITableViewCellAccessoryDisclosureIndicator;
-        return cell;
-    }
-    if (indexPath.section == 2 && indexPath.row == 3) {
-        UIListContentConfiguration *v = [UIListContentConfiguration valueCellConfiguration];
-        v.text = WQLocalized(@"Language");
-        v.image = [UIImage systemImageNamed:@"globe"];
-        v.secondaryText = wq_language_name(wq_chosen_language());
-        cell.contentConfiguration = v;
-        cell.accessoryType = UITableViewCellAccessoryDisclosureIndicator;
-        return cell;
-    }
-    if (indexPath.section == 2 && (indexPath.row == 10 || indexPath.row == 11)) {
-        wq_configure_shortcuts_row(cell, c, indexPath.row == 10);
-        return cell;
-    }
-    if (indexPath.section == 2 && indexPath.row == 12) {
-        c.text = WQLocalized(@"Load Apps Automatically");
-        c.image = [UIImage systemImageNamed:@"square.grid.3x3"];
-        UISwitch *toggle = [UISwitch new];
-        toggle.on = wq_load_apps_automatically();
-        [toggle addAction:[UIAction actionWithHandler:^(UIAction *action) {
-            wq_set_load_apps_automatically(((UISwitch *)action.sender).isOn);
-        }] forControlEvents:UIControlEventValueChanged];
-        cell.contentConfiguration = c;
-        cell.accessoryType = UITableViewCellAccessoryNone;
-        cell.accessoryView = toggle;
-        cell.selectionStyle = UITableViewCellSelectionStyleNone;
-        return cell;
-    }
-    if (indexPath.section == 2 && indexPath.row == 9) {
-        c.text = WQLocalized(@"App Store Icons");
-        c.image = [UIImage systemImageNamed:@"app.badge"];
-        UISwitch *toggle = [UISwitch new];
-        toggle.on = wq_store_icons_enabled();
-        [toggle addAction:[UIAction actionWithHandler:^(UIAction *action) {
-            wq_set_store_icons_enabled(((UISwitch *)action.sender).isOn);
-        }] forControlEvents:UIControlEventValueChanged];
-        cell.contentConfiguration = c;
-        cell.accessoryType = UITableViewCellAccessoryNone;
-        cell.accessoryView = toggle;
-        cell.selectionStyle = UITableViewCellSelectionStyleNone;
-        return cell;
-    }
-    if (indexPath.section == 2) {
-        cell.accessoryType = UITableViewCellAccessoryNone;
-        NSInteger row = indexPath.row;
-        // Rows 0-2, 4-6 and 8 are switches; row 3 is Language, row 7 Sharing Password (above).
-        NSUInteger index = (NSUInteger)(row == 8 ? 6 : row > 3 ? row - 1 : row);
-        c.text = WQLocalized(@[@"Allow Deleting", @"Show Item Counts", @"Keep Data Before Restore", @"Reopen Last Folder", @"Check for Updates", @"New Design", @"Show Folder Sizes"][index]);
-        c.image = [UIImage systemImageNamed:@[@"trash.slash", @"number", @"clock.arrow.circlepath", @"arrow.uturn.forward", @"arrow.down.circle", @"paintbrush", @"externaldrive"][index]];
-        NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
-        UISwitch *toggle = [UISwitch new];
-        toggle.on = row == 1 ? wq_show_item_counts() : row == 2 ? wq_keep_before_restore()
-                  : row == 4 ? ![defaults boolForKey:kWQReopenOffPref] : row == 5 ? ![defaults boolForKey:kWQUpdateCheckOffPref]
-                  : row == 6 ? wq_prism_enabled()
-                  : row == 8 ? wq_show_folder_sizes()
-                  : wq_deleting_allowed();
-        __weak typeof(self) weakSelf = self;   // the switch lives in a cell this controller owns
-        [toggle addAction:[UIAction actionWithHandler:^(UIAction *action) {
-            BOOL on = ((UISwitch *)action.sender).isOn;
-            if (row == 1) [defaults setBool:on forKey:kWQShowItemCountsPref];
-            else if (row == 8) [defaults setBool:on forKey:kWQShowFolderSizesPref];
-            else if (row == 2) wq_set_keep_before_restore(on);
-            else if (row == 4) { [defaults setBool:!on forKey:kWQReopenOffPref]; if (!on) [defaults removeObjectForKey:kWQLastFolderPref]; }
-            else if (row == 5) [defaults setBool:!on forKey:kWQUpdateCheckOffPref];
-            else if (row == 6) {
-                if (!wq_design_switch_allowed(weakSelf, (UISwitch *)action.sender)) return;
-                wq_set_prism_enabled(on); wq_apply_design();
-            }
-            else wq_set_deleting_allowed(on);
-        }] forControlEvents:UIControlEventValueChanged];
-        cell.contentConfiguration = c;
-        cell.accessoryView = toggle;
-        cell.selectionStyle = UITableViewCellSelectionStyleNone;
-        return cell;
-    }
-    if (indexPath.section == 0) {
-        if ((NSUInteger)indexPath.row < _locations.count) {
-            NSArray *loc = _locations[(NSUInteger)indexPath.row];
-            c.text = WQLocalizedNullable(loc[0]);
-            c.image = [UIImage systemImageNamed:loc[2]];
-        } else {
-            c.text = WQLocalizedNullable(@"System Groups");
-            c.image = [UIImage systemImageNamed:@"lock.square.stack"];
-        }
-    } else {
-        NSArray *tools = @[@[@"Apps", @"square.grid.3x3"], @[@"Cache Cleaner", @"trash"], @[@"Go to Path…", @"arrow.right.circle"],
-                           @[@"App Backups", @"clock.arrow.circlepath"], @[@"Backups", @"clock.arrow.circlepath"],
-                           @[@"Recently Deleted", @"trash.circle"], @[@"Log", @"doc.plaintext"], @[@"Favorites", @"star"],
-                           @[@"Recent", @"clock"], @[@"Inspectors", @"curlybraces"],
-                           @[@"Release Notes", @"list.bullet.rectangle"]];
-        c.text = WQLocalizedNullable(tools[(NSUInteger)indexPath.row][0]);
-        c.image = [UIImage systemImageNamed:tools[(NSUInteger)indexPath.row][1]];
-    }
-    cell.contentConfiguration = c;
-    cell.accessoryType = UITableViewCellAccessoryDisclosureIndicator;
-    return cell;
-}
-
-- (void)tableView:(UITableView *)tableView didSelectRowAtIndexPath:(NSIndexPath *)indexPath
-{
-    [tableView deselectRowAtIndexPath:indexPath animated:YES];
-    if (indexPath.section == 2 && indexPath.row == 3) {
-        [self.navigationController pushViewController:[WQLanguageViewController new] animated:YES];
-        return;
-    }
-    if (indexPath.section == 2 && indexPath.row == 7) {
-        __weak UITableView *table = tableView;
-        wq_edit_sharing_password(self, ^{ [table reloadRowsAtIndexPaths:@[indexPath] withRowAnimation:UITableViewRowAnimationNone]; });
-        return;
-    }
-    if (indexPath.section == 3) {
-        __weak typeof(self) weakSelf = self;
-        if (indexPath.row == 0) {
-            if (!wq_access_route_choosable()) return;   // only hotd0g here: nothing to choose
-            wq_choose_access_route(self, [tableView cellForRowAtIndexPath:indexPath],
-                                   ^{ [weakSelf.tableView reloadRowsAtIndexPaths:@[indexPath] withRowAnimation:UITableViewRowAnimationNone]; });
-        } else if (indexPath.row == 1) {
-            wq_setup_hotdog_carrier(self, [tableView cellForRowAtIndexPath:indexPath],
-                                    ^{ [weakSelf.tableView reloadRowsAtIndexPaths:@[indexPath] withRowAnimation:UITableViewRowAnimationNone]; });
-        } else {
-            wq_confirm_reset_access_cache(self, nil);
-        }
-        return;
-    }
-    if (indexPath.section == 2) return;
-    UIViewController *next = nil;
-    if (indexPath.section == 0) {
-        if ((NSUInteger)indexPath.row < _locations.count) {
-            NSArray *loc = _locations[(NSUInteger)indexPath.row];
-            next = [[WQDirViewController alloc] initWithPath:loc[1] title:WQLocalizedNullable(loc[0])];
-        } else {
-            next = [WQSystemGroupsViewController new];
-        }
-    } else if (indexPath.row == 0) {
-        if (!_apps || _apps.parentViewController) _apps = [WQAppsViewController new];
-        next = _apps;
-    } else if (indexPath.row == 1) {
-        if (!_cacheCleaner || _cacheCleaner.parentViewController) _cacheCleaner = [WQCacheCleanerViewController new];
-        next = _cacheCleaner;
-    } else if (indexPath.row == 2) {
-        [self goToPath];
-        return;
-    } else if (indexPath.row == 3) {
-        [NSFileManager.defaultManager createDirectoryAtPath:wq_app_backup_root() withIntermediateDirectories:YES attributes:nil error:nil];
-        next = [[WQDirViewController alloc] initWithPath:wq_app_backup_root() title:WQLocalizedNullable(@"App Backups")];
-    } else if (indexPath.row == 4) {
-        [NSFileManager.defaultManager createDirectoryAtPath:wq_backup_root() withIntermediateDirectories:YES attributes:nil error:nil];
-        next = [[WQDirViewController alloc] initWithPath:wq_backup_root() title:WQLocalizedNullable(@"Backups")];
-    } else if (indexPath.row == 5) {
-        next = [WQRecentlyDeletedViewController new];
-    } else if (indexPath.row == 7) {
-        next = [WQFavoritesViewController new];
-    } else if (indexPath.row == 8) {
-        next = [WQRecentsViewController new];
-    } else if (indexPath.row == 9) {
-        wq_open_inspectors_folder(self.navigationController);
-        return;
-    } else if (indexPath.row == 10) {
-        wq_open_release_notes(self.navigationController);
-        return;
-    } else {
-        next = [WQLogViewController new];
-    }
-    [self.navigationController pushViewController:next animated:YES];
-}
-
-- (void)goToPath
-{
-    __weak typeof(self) weakSelf = self;
-    wq_present_go_to_path(self, ^(NSString *path) {
-        [weakSelf.navigationController pushViewController:[[WQDirViewController alloc] initWithPath:path title:nil] animated:YES];
-    });
 }
 
 @end
@@ -14012,7 +13557,6 @@ static BOOL wq_ios_supported(void)
 static UIViewController *wq_make_root_view_controller(void)
 {
     if (!wq_ios_supported()) return [WQUnsupportedViewController new];
-    if (wq_prism_enabled()) return [WQPrismTabController new];
     return [[WQNavigationController alloc] initWithRootViewController:[WQRootViewController new]];
 }
 
