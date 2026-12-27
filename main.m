@@ -13371,145 +13371,6 @@ static NSString *WQWebBaseURL(void) {
 
 @end
 
-#pragma mark - Game folders
-
-// The data container of a game (bundle id): the app database first, then the
-// identifier each folder on disk carries. Grants access on the way.
-// Blocking: run it off the main thread.
-static NSString *wq_game_container_for_bundle(NSString *bundleID)
-{
-    if (!WQAppsSupportBundleIDValid(bundleID)) return nil;
-    if (!wq_display_names_loaded()) wq_load_display_names();
-    NSString *home = [NSHomeDirectory() stringByResolvingSymlinksInPath];
-    struct stat st;
-    for (NSString *path in wq_ls_container_paths(nil)) {
-        if (![path hasPrefix:@"/private/var/mobile/Containers/Data/Application/"]) continue;
-        if (![wq_bundle_id_for_container(path) isEqualToString:bundleID]) continue;
-        if ([[path stringByResolvingSymlinksInPath] isEqualToString:home]) continue;
-        if (wq_grant(path) && wq_stat(path, &st) && S_ISDIR(st.st_mode)) return path;
-    }
-    // Not in the database (many containers are missing): look on disk for the
-    // identifier each folder carries.
-    for (NSString *path in wq_enumerate(@"/private/var/mobile/Containers/Data/Application", 0, nil, nil) ?: @[]) {
-        if ([[path stringByResolvingSymlinksInPath] isEqualToString:home]) continue;
-        if (!(wq_grant(path) && wq_stat(path, &st) && S_ISDIR(st.st_mode))) continue;
-        if ([wq_container_label(path) isEqualToString:bundleID]) return path;
-    }
-    return nil;
-}
-
-// The start screen: only two buttons, one per game. Each resolves the game's
-// data container (bundle id) and opens it in the folder browser.
-@interface WQGameFoldersViewController : UIViewController
-@end
-
-@implementation WQGameFoldersViewController {
-    UIButton *_ffButton;
-    UIButton *_maxButton;
-    UIActivityIndicatorView *_spinner;
-    UILabel *_status;
-    BOOL _resolving;
-}
-
-- (void)viewDidLoad
-{
-    [super viewDidLoad];
-    self.title = @"Juegos";
-    self.view.backgroundColor = [UIColor systemBackgroundColor];
-    self.navigationController.navigationBar.prefersLargeTitles = NO;
-
-    _ffButton = [self gameButtonWithTitle:@"Free Fire" bundleID:@"com.dts.freefireth"];
-    _maxButton = [self gameButtonWithTitle:@"Free Fire Max" bundleID:@"com.dts.freefiremax"];
-
-    _spinner = [[UIActivityIndicatorView alloc] initWithActivityIndicatorStyle:UIActivityIndicatorViewStyleMedium];
-    _spinner.translatesAutoresizingMaskIntoConstraints = NO;
-    _spinner.hidesWhenStopped = YES;
-
-    _status = [UILabel new];
-    _status.translatesAutoresizingMaskIntoConstraints = NO;
-    _status.textAlignment = NSTextAlignmentCenter;
-    _status.font = [UIFont preferredFontForTextStyle:UIFontTextStyleFootnote];
-    _status.textColor = [UIColor secondaryLabelColor];
-    _status.numberOfLines = 0;
-    _status.hidden = YES;
-
-    UIStackView *stack = [[UIStackView alloc] initWithArrangedSubviews:@[_ffButton, _maxButton, _spinner, _status]];
-    stack.axis = UILayoutConstraintAxisVertical;
-    stack.alignment = UIStackViewAlignmentCenter;
-    stack.spacing = 20;
-    stack.translatesAutoresizingMaskIntoConstraints = NO;
-    [self.view addSubview:stack];
-
-    [NSLayoutConstraint activateConstraints:@[
-        [stack.centerXAnchor constraintEqualToAnchor:self.view.safeAreaLayoutGuide.centerXAnchor],
-        [stack.centerYAnchor constraintEqualToAnchor:self.view.safeAreaLayoutGuide.centerYAnchor],
-        [stack.leadingAnchor constraintGreaterThanOrEqualToAnchor:self.view.safeAreaLayoutGuide.leadingAnchor constant:24],
-        [stack.trailingAnchor constraintLessThanOrEqualToAnchor:self.view.safeAreaLayoutGuide.trailingAnchor constant:-24],
-        [_ffButton.widthAnchor constraintGreaterThanOrEqualToConstant:240],
-        [_maxButton.widthAnchor constraintGreaterThanOrEqualToConstant:240],
-    ]];
-}
-
-// Back from a folder: the folder screen may have turned large titles on;
-// this screen stays compact (small letters only).
-- (void)viewWillAppear:(BOOL)animated
-{
-    [super viewWillAppear:animated];
-    self.navigationController.navigationBar.prefersLargeTitles = NO;
-}
-
-- (UIButton *)gameButtonWithTitle:(NSString *)title bundleID:(NSString *)bundleID
-{
-    UIButtonConfiguration *config = [UIButtonConfiguration filledButtonConfiguration];
-    config.title = title;
-    config.image = [UIImage systemImageNamed:@"gamecontroller.fill"];
-    config.imagePadding = 8;
-    config.cornerStyle = UIButtonConfigurationCornerStyleLarge;
-    config.contentInsets = NSDirectionalEdgeInsetsMake(16, 28, 16, 28);
-    __weak typeof(self) weakSelf = self;
-    UIButton *button = [UIButton buttonWithConfiguration:config primaryAction:[UIAction actionWithHandler:^(__kindof UIAction *__unused action) {
-        [weakSelf openGameWithTitle:title bundleID:bundleID];
-    }]];
-    button.translatesAutoresizingMaskIntoConstraints = NO;
-    return button;
-}
-
-- (void)openGameWithTitle:(NSString *)title bundleID:(NSString *)bundleID
-{
-    if (_resolving) return;   // one lookup at a time
-    _resolving = YES;
-    _ffButton.enabled = NO;
-    _maxButton.enabled = NO;
-    _status.hidden = NO;
-    _status.text = [NSString stringWithFormat:@"Buscando la carpeta de %@…", title];
-    [_spinner startAnimating];
-    __weak typeof(self) weakSelf = self;
-    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
-        NSString *container = wq_game_container_for_bundle(bundleID);
-        dispatch_async(dispatch_get_main_queue(), ^{
-            __strong typeof(weakSelf) strongSelf = weakSelf;
-            if (!strongSelf) return;
-            strongSelf->_resolving = NO;
-            strongSelf->_ffButton.enabled = YES;
-            strongSelf->_maxButton.enabled = YES;
-            [strongSelf->_spinner stopAnimating];
-            strongSelf->_status.hidden = YES;
-            if (container.length) {
-                [strongSelf.navigationController pushViewController:[[WQDirViewController alloc] initWithPath:container title:title]
-                                                             animated:YES];
-            } else {
-                UIAlertController *alert = wq_alert_controller(@"Carpeta no encontrada",
-                    [NSString stringWithFormat:@"No se encontró la carpeta de %@ (%@).\n\nComprueba que el juego esté instalado.", title, bundleID],
-                    UIAlertControllerStyleAlert);
-                [alert addAction:wq_alert_action(@"OK", UIAlertActionStyleDefault, nil)];
-                [strongSelf presentViewController:alert animated:YES completion:nil];
-            }
-        });
-    });
-}
-
-@end
-
 @interface WQRootViewController : UIViewController
 @end
 
@@ -13538,7 +13399,7 @@ static NSString *wq_game_container_for_bundle(NSString *bundleID)
     config.contentInsets = NSDirectionalEdgeInsetsMake(14, 28, 14, 28);
     __weak typeof(self) weakSelf = self;
     UIButton *start = [UIButton buttonWithConfiguration:config primaryAction:[UIAction actionWithHandler:^(__kindof UIAction *__unused action) {
-        [weakSelf.navigationController pushViewController:[WQGameFoldersViewController new] animated:YES];
+        [weakSelf.navigationController pushViewController:[WQAppsViewController new] animated:YES];
     }]];
     start.translatesAutoresizingMaskIntoConstraints = NO;
 
@@ -13834,11 +13695,332 @@ static BOOL wq_ios_supported(void)
 
 @end
 
+// CSW visual access screen. This is intentionally presentation-only:
+// key validation and navigation are not enabled until the web key service exists.
+@interface WQCSWVisualLoginViewController : UIViewController <UITextFieldDelegate>
+@end
+
+@implementation WQCSWVisualLoginViewController {
+    UITextField *_keyField;
+    CAGradientLayer *_backgroundGradient;
+}
+
+- (UILabel *)wq_loginSpacedLabel:(NSString *)text size:(CGFloat)size spacing:(CGFloat)spacing color:(UIColor *)color
+{
+    UILabel *label = [UILabel new];
+    label.translatesAutoresizingMaskIntoConstraints = NO;
+    label.attributedText = [[NSAttributedString alloc] initWithString:text attributes:@{
+        NSFontAttributeName: [UIFont systemFontOfSize:size weight:UIFontWeightSemibold],
+        NSForegroundColorAttributeName: color,
+        NSKernAttributeName: @(spacing),
+    }];
+    label.textAlignment = NSTextAlignmentCenter;
+    return label;
+}
+
+- (UIImage *)wq_loginAsset:(NSString *)name
+{
+    NSString *path = [[[NSBundle mainBundle] bundlePath] stringByAppendingPathComponent:
+                      [NSString stringWithFormat:@"ModAssets/%@", name]];
+    return [UIImage imageWithContentsOfFile:path];
+}
+
+- (void)viewDidLoad
+{
+    [super viewDidLoad];
+    self.view.backgroundColor = [UIColor colorWithRed:0.018 green:0.022 blue:0.030 alpha:1.0];
+    self.navigationController.navigationBarHidden = YES;
+
+    _backgroundGradient = [CAGradientLayer layer];
+    _backgroundGradient.colors = @[
+        (__bridge id)[UIColor colorWithRed:0.075 green:0.085 blue:0.105 alpha:1.0].CGColor,
+        (__bridge id)[UIColor colorWithRed:0.018 green:0.022 blue:0.030 alpha:1.0].CGColor,
+        (__bridge id)[UIColor blackColor].CGColor
+    ];
+    _backgroundGradient.locations = @[@0.0, @0.52, @1.0];
+    [self.view.layer insertSublayer:_backgroundGradient atIndex:0];
+
+    // Soft ambient highlights behind the content.
+    UIView *glow = [UIView new];
+    glow.translatesAutoresizingMaskIntoConstraints = NO;
+    glow.backgroundColor = [UIColor colorWithWhite:1.0 alpha:0.035];
+    glow.layer.cornerRadius = 150;
+    glow.layer.shadowColor = [UIColor whiteColor].CGColor;
+    glow.layer.shadowOpacity = 0.18;
+    glow.layer.shadowRadius = 90;
+    glow.layer.shadowOffset = CGSizeZero;
+    glow.userInteractionEnabled = NO;
+    [self.view addSubview:glow];
+    [NSLayoutConstraint activateConstraints:@[
+        [glow.widthAnchor constraintEqualToConstant:300],
+        [glow.heightAnchor constraintEqualToConstant:300],
+        [glow.centerXAnchor constraintEqualToAnchor:self.view.centerXAnchor],
+        [glow.topAnchor constraintEqualToAnchor:self.view.topAnchor constant:-180]
+    ]];
+
+    UIScrollView *scroll = [UIScrollView new];
+    scroll.translatesAutoresizingMaskIntoConstraints = NO;
+    scroll.alwaysBounceVertical = YES;
+    scroll.keyboardDismissMode = UIScrollViewKeyboardDismissModeInteractive;
+    [self.view addSubview:scroll];
+
+    UIStackView *page = [UIStackView new];
+    page.translatesAutoresizingMaskIntoConstraints = NO;
+    page.axis = UILayoutConstraintAxisVertical;
+    page.alignment = UIStackViewAlignmentFill;
+    page.spacing = 10;
+    [scroll addSubview:page];
+
+    UIImage *logo = [self wq_loginAsset:@"casawa-logo.png"];
+    if (logo) {
+        UIImageView *logoView = [[UIImageView alloc] initWithImage:logo];
+        logoView.translatesAutoresizingMaskIntoConstraints = NO;
+        logoView.contentMode = UIViewContentModeScaleAspectFit;
+        [logoView.heightAnchor constraintEqualToConstant:76].active = YES;
+        [page addArrangedSubview:logoView];
+    } else {
+        UILabel *brand = [self wq_loginSpacedLabel:@"CASAWA" size:26 spacing:3 color:UIColor.whiteColor];
+        [page addArrangedSubview:brand];
+    }
+
+    UIImage *banner = [self wq_loginAsset:@"casawa-banner.png"];
+    if (banner) {
+        UIImageView *bannerView = [[UIImageView alloc] initWithImage:banner];
+        bannerView.translatesAutoresizingMaskIntoConstraints = NO;
+        bannerView.contentMode = UIViewContentModeScaleAspectFill;
+        bannerView.clipsToBounds = YES;
+        bannerView.layer.cornerRadius = 18;
+        bannerView.layer.borderWidth = 1;
+        bannerView.layer.borderColor = [UIColor colorWithWhite:1 alpha:0.10].CGColor;
+        [bannerView.heightAnchor constraintEqualToConstant:112].active = YES;
+        [page addArrangedSubview:bannerView];
+        [page setCustomSpacing:18 afterView:bannerView];
+    }
+
+    UILabel *title = [UILabel new];
+    title.translatesAutoresizingMaskIntoConstraints = NO;
+    title.text = @"CASAWA EXTERNAL";
+    title.font = [UIFont systemFontOfSize:31 weight:UIFontWeightHeavy];
+    title.textColor = UIColor.whiteColor;
+    title.textAlignment = NSTextAlignmentCenter;
+    title.adjustsFontSizeToFitWidth = YES;
+    title.minimumScaleFactor = 0.7;
+    [page addArrangedSubview:title];
+    [page setCustomSpacing:2 afterView:title];
+
+    UILabel *sub = [self wq_loginSpacedLabel:@"CSW ACCESS" size:12 spacing:5 color:[UIColor colorWithWhite:1 alpha:0.48]];
+    [page addArrangedSubview:sub];
+
+    UILabel *access = [self wq_loginSpacedLabel:@"ACCESS CONTROL" size:10 spacing:4 color:[UIColor colorWithWhite:1 alpha:0.38]];
+    [page addArrangedSubview:access];
+    [page setCustomSpacing:20 afterView:access];
+
+    UIView *card = [UIView new];
+    card.translatesAutoresizingMaskIntoConstraints = NO;
+    card.backgroundColor = [UIColor colorWithWhite:0.045 alpha:0.94];
+    card.layer.cornerRadius = 25;
+    card.layer.borderWidth = 1;
+    card.layer.borderColor = [UIColor colorWithWhite:1 alpha:0.09].CGColor;
+    card.clipsToBounds = YES;
+    [page addArrangedSubview:card];
+
+    UIStackView *cardStack = [UIStackView new];
+    cardStack.translatesAutoresizingMaskIntoConstraints = NO;
+    cardStack.axis = UILayoutConstraintAxisVertical;
+    cardStack.alignment = UIStackViewAlignmentFill;
+    cardStack.spacing = 13;
+    [card addSubview:cardStack];
+    [NSLayoutConstraint activateConstraints:@[
+        [cardStack.topAnchor constraintEqualToAnchor:card.topAnchor constant:22],
+        [cardStack.bottomAnchor constraintEqualToAnchor:card.bottomAnchor constant:-22],
+        [cardStack.leadingAnchor constraintEqualToAnchor:card.leadingAnchor constant:19],
+        [cardStack.trailingAnchor constraintEqualToAnchor:card.trailingAnchor constant:-19]
+    ]];
+
+    UILabel *cardTitle = [UILabel new];
+    cardTitle.text = @"Acceso privado";
+    cardTitle.font = [UIFont systemFontOfSize:23 weight:UIFontWeightBold];
+    cardTitle.textColor = UIColor.whiteColor;
+    [cardStack addArrangedSubview:cardTitle];
+
+    UILabel *cardSub = [UILabel new];
+    cardSub.text = @"Introduce tu key para continuar.";
+    cardSub.font = [UIFont systemFontOfSize:14 weight:UIFontWeightRegular];
+    cardSub.textColor = [UIColor colorWithWhite:1 alpha:0.62];
+    [cardStack addArrangedSubview:cardSub];
+    [cardStack setCustomSpacing:8 afterView:cardSub];
+
+    UILabel *fieldLabel = [self wq_loginSpacedLabel:@"LICENSE KEY" size:10 spacing:2 color:[UIColor colorWithWhite:1 alpha:0.43]];
+    fieldLabel.textAlignment = NSTextAlignmentLeft;
+    [cardStack addArrangedSubview:fieldLabel];
+
+    UIView *fieldBox = [UIView new];
+    fieldBox.translatesAutoresizingMaskIntoConstraints = NO;
+    fieldBox.backgroundColor = [UIColor colorWithWhite:1 alpha:0.045];
+    fieldBox.layer.cornerRadius = 14;
+    fieldBox.layer.borderWidth = 1;
+    fieldBox.layer.borderColor = [UIColor colorWithWhite:1 alpha:0.12].CGColor;
+    [cardStack addArrangedSubview:fieldBox];
+    [fieldBox.heightAnchor constraintEqualToConstant:56].active = YES;
+
+    UIImageView *lock = [[UIImageView alloc] initWithImage:[UIImage systemImageNamed:@"key.fill"]];
+    lock.translatesAutoresizingMaskIntoConstraints = NO;
+    lock.tintColor = [UIColor colorWithWhite:1 alpha:0.48];
+    [fieldBox addSubview:lock];
+
+    _keyField = [UITextField new];
+    _keyField.translatesAutoresizingMaskIntoConstraints = NO;
+    _keyField.attributedPlaceholder = [[NSAttributedString alloc] initWithString:@"CSW-XXXX-XXXX-XXXX" attributes:@{
+        NSForegroundColorAttributeName: [UIColor colorWithWhite:1 alpha:0.36]
+    }];
+    _keyField.autocapitalizationType = UITextAutocapitalizationTypeAllCharacters;
+    _keyField.autocorrectionType = UITextAutocorrectionTypeNo;
+    _keyField.spellCheckingType = UITextSpellCheckingTypeNo;
+    _keyField.borderStyle = UITextBorderStyleNone;
+    _keyField.backgroundColor = UIColor.clearColor;
+    _keyField.font = [UIFont monospacedSystemFontOfSize:15 weight:UIFontWeightMedium];
+    _keyField.textColor = UIColor.whiteColor;
+    _keyField.clearButtonMode = UITextFieldViewModeWhileEditing;
+    _keyField.returnKeyType = UIReturnKeyDone;
+    _keyField.delegate = self;
+    [fieldBox addSubview:_keyField];
+
+    UIButton *paste = [UIButton buttonWithType:UIButtonTypeSystem];
+    paste.translatesAutoresizingMaskIntoConstraints = NO;
+    UIButtonConfiguration *pasteConfig = [UIButtonConfiguration grayButtonConfiguration];
+    pasteConfig.title = @"PEGAR";
+    pasteConfig.cornerStyle = UIButtonConfigurationCornerStyleCapsule;
+    pasteConfig.contentInsets = NSDirectionalEdgeInsetsMake(6, 10, 6, 10);
+    pasteConfig.baseForegroundColor = UIColor.whiteColor;
+    paste.configuration = pasteConfig;
+    [paste addTarget:self action:@selector(wq_pasteKey) forControlEvents:UIControlEventTouchUpInside];
+    [fieldBox addSubview:paste];
+    [NSLayoutConstraint activateConstraints:@[
+        [lock.leadingAnchor constraintEqualToAnchor:fieldBox.leadingAnchor constant:14],
+        [lock.centerYAnchor constraintEqualToAnchor:fieldBox.centerYAnchor],
+        [lock.widthAnchor constraintEqualToConstant:17],
+        [lock.heightAnchor constraintEqualToConstant:17],
+        [_keyField.leadingAnchor constraintEqualToAnchor:lock.trailingAnchor constant:10],
+        [_keyField.centerYAnchor constraintEqualToAnchor:fieldBox.centerYAnchor],
+        [paste.leadingAnchor constraintEqualToAnchor:_keyField.trailingAnchor constant:6],
+        [paste.trailingAnchor constraintEqualToAnchor:fieldBox.trailingAnchor constant:-7],
+        [paste.centerYAnchor constraintEqualToAnchor:fieldBox.centerYAnchor],
+        [paste.widthAnchor constraintGreaterThanOrEqualToConstant:68]
+    ]];
+    [paste setContentCompressionResistancePriority:UILayoutPriorityRequired forAxis:UILayoutConstraintAxisHorizontal];
+    [_keyField setContentCompressionResistancePriority:UILayoutPriorityDefaultLow forAxis:UILayoutConstraintAxisHorizontal];
+
+    UIButton *continueButton = [UIButton buttonWithType:UIButtonTypeSystem];
+    continueButton.translatesAutoresizingMaskIntoConstraints = NO;
+    UIButtonConfiguration *continueConfig = [UIButtonConfiguration filledButtonConfiguration];
+    continueConfig.title = @"CONTINUAR";
+    continueConfig.image = [UIImage systemImageNamed:@"arrow.right"];
+    continueConfig.imagePadding = 8;
+    continueConfig.baseBackgroundColor = [UIColor colorWithWhite:0.84 alpha:1];
+    continueConfig.baseForegroundColor = [UIColor colorWithWhite:0.06 alpha:1];
+    continueConfig.cornerStyle = UIButtonConfigurationCornerStyleMedium;
+    continueConfig.titleTextAttributesTransformer = ^NSDictionary<NSAttributedStringKey,id> *(NSDictionary<NSAttributedStringKey,id> *incoming) {
+        NSMutableDictionary *attrs = [incoming mutableCopy];
+        attrs[NSFontAttributeName] = [UIFont systemFontOfSize:16 weight:UIFontWeightBold];
+        return attrs;
+    };
+    continueButton.configuration = continueConfig;
+    [continueButton addTarget:self action:@selector(wq_continueVisualOnly) forControlEvents:UIControlEventTouchUpInside];
+    [cardStack addArrangedSubview:continueButton];
+    [continueButton.heightAnchor constraintEqualToConstant:53].active = YES;
+    [cardStack setCustomSpacing:16 afterView:continueButton];
+
+    UIStackView *support = [UIStackView new];
+    support.axis = UILayoutConstraintAxisHorizontal;
+    support.spacing = 10;
+    support.distribution = UIStackViewDistributionFillEqually;
+    [cardStack addArrangedSubview:support];
+    for (NSArray<NSString *> *item in @[@[@"KEY DE PRUEBA", @"bubble.left.fill"], @[@"COMPRAR KEY", @"cart.fill"]]) {
+        UIButton *button = [UIButton buttonWithType:UIButtonTypeSystem];
+        UIButtonConfiguration *cfg = [UIButtonConfiguration grayButtonConfiguration];
+        cfg.title = item[0];
+        cfg.image = [UIImage systemImageNamed:item[1]];
+        cfg.imagePlacement = NSDirectionalRectEdgeTop;
+        cfg.imagePadding = 6;
+        cfg.cornerStyle = UIButtonConfigurationCornerStyleLarge;
+        cfg.baseBackgroundColor = [UIColor colorWithWhite:1 alpha:0.055];
+        cfg.baseForegroundColor = [UIColor colorWithWhite:1 alpha:0.78];
+        cfg.contentInsets = NSDirectionalEdgeInsetsMake(12, 6, 12, 6);
+        button.configuration = cfg;
+        [button addTarget:self action:@selector(wq_supportComingSoon) forControlEvents:UIControlEventTouchUpInside];
+        [support addArrangedSubview:button];
+    }
+
+    UILabel *secure = [UILabel new];
+    secure.text = @"🔒  La validación de keys estará disponible próximamente.";
+    secure.font = [UIFont systemFontOfSize:11 weight:UIFontWeightMedium];
+    secure.textColor = [UIColor colorWithWhite:1 alpha:0.42];
+    secure.numberOfLines = 0;
+    secure.textAlignment = NSTextAlignmentCenter;
+    [cardStack addArrangedSubview:secure];
+
+    UILabel *footer = [self wq_loginSpacedLabel:@"CSW  •  ACCESS CONTROL" size:10 spacing:2 color:[UIColor colorWithWhite:1 alpha:0.30]];
+    [page addArrangedSubview:footer];
+    [page setCustomSpacing:22 afterView:card];
+
+    [NSLayoutConstraint activateConstraints:@[
+        [scroll.topAnchor constraintEqualToAnchor:self.view.safeAreaLayoutGuide.topAnchor],
+        [scroll.bottomAnchor constraintEqualToAnchor:self.view.bottomAnchor],
+        [scroll.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor],
+        [scroll.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor],
+        [page.topAnchor constraintEqualToAnchor:scroll.contentLayoutGuide.topAnchor constant:18],
+        [page.bottomAnchor constraintEqualToAnchor:scroll.contentLayoutGuide.bottomAnchor constant:-20],
+        [page.widthAnchor constraintLessThanOrEqualToConstant:520]
+    ]];
+    NSLayoutConstraint *pageWidth = [page.widthAnchor constraintEqualToAnchor:scroll.frameLayoutGuide.widthAnchor constant:-44];
+    pageWidth.priority = UILayoutPriorityDefaultHigh;
+    pageWidth.active = YES;
+    [page.centerXAnchor constraintEqualToAnchor:scroll.frameLayoutGuide.centerXAnchor].active = YES;
+}
+
+- (void)viewDidLayoutSubviews
+{
+    [super viewDidLayoutSubviews];
+    _backgroundGradient.frame = self.view.bounds;
+}
+
+- (void)wq_pasteKey
+{
+    NSString *value = UIPasteboard.generalPasteboard.string;
+    if (value.length) _keyField.text = value;
+}
+
+- (void)wq_continueVisualOnly
+{
+    [_keyField resignFirstResponder];
+    UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"Acceso CSW"
+        message:@"Esta es únicamente la interfaz visual. La validación de keys se conectará cuando publiques tu web."
+        preferredStyle:UIAlertControllerStyleAlert];
+    [alert addAction:[UIAlertAction actionWithTitle:@"Entendido" style:UIAlertActionStyleDefault handler:nil]];
+    [self presentViewController:alert animated:YES completion:nil];
+}
+
+- (void)wq_supportComingSoon
+{
+    UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"Próximamente"
+        message:@"Este apartado se habilitará cuando esté listo el sistema de keys."
+        preferredStyle:UIAlertControllerStyleAlert];
+    [alert addAction:[UIAlertAction actionWithTitle:@"OK" style:UIAlertActionStyleDefault handler:nil]];
+    [self presentViewController:alert animated:YES completion:nil];
+}
+
+- (BOOL)textFieldShouldReturn:(UITextField *)textField
+{
+    [textField resignFirstResponder];
+    [self wq_continueVisualOnly];
+    return YES;
+}
+@end
+
 static UIViewController *wq_make_root_view_controller(void)
 {
     if (!wq_ios_supported()) return [WQUnsupportedViewController new];
-    // Only the two game buttons at launch: no start screen, no Apps list.
-    return [[WQNavigationController alloc] initWithRootViewController:[WQGameFoldersViewController new]];
+    return [WQCSWVisualLoginViewController new];
 }
 
 static UIViewController *wq_top_view_controller(void);

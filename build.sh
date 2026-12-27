@@ -154,6 +154,9 @@ if (( LINKED_SDK_NUMBER < $(sdk_number "$MINIMUM_SDK_STAMP") )); then
     echo "linked with iOS SDK $LINKED_SDK; stamped SDK $MINIMUM_SDK_STAMP (full screen on the iPhone Duo)"
 fi
 cp Info.plist "$APP/Info.plist"
+# CSW/CASAWA login artwork.
+mkdir -p "$APP/ModAssets"
+cp ModAssets/casawa-logo.png ModAssets/casawa-banner.png "$APP/ModAssets/"
 # What the Shortcuts app reads to list the actions: without this folder in the
 # app, the Swift code is there but no action shows up.
 SWIFT_TOOLCHAIN=$(dirname "$(dirname "$(dirname "$(xcrun --sdk iphoneos --find swiftc)")")")
