@@ -1,129 +1,104 @@
-﻿name: Build WQFiles IPA
+name: Build CASAWA EXTERNAL IPA
 
 on:
   push:
-    branches: [ main, master ]
-    tags: [ "v*" ]
+    branches:
+      - main
+      - master
+    tags:
+      - "v*"
   pull_request:
   workflow_dispatch:
     inputs:
       version:
-        description: 'Version de la app (ej. 1.1). Deja vacío para usar la de Info.plist'
+        description: "Version de la app (opcional, ej. 1.4)"
         required: false
-        default: ''
+        default: ""
       build_number:
-        description: 'Build number (ej. 2). Deja vacío para usar el número de ejecución'
+        description: "Numero de compilacion (opcional)"
         required: false
-        default: ''
+        default: ""
+
+permissions:
+  contents: read
 
 jobs:
   build:
+    name: Build IPA
     runs-on: macos-26-intel
     timeout-minutes: 60
 
     steps:
-      - name: Checkout
+      - name: Checkout repository
         uses: actions/checkout@v4
 
       - name: Select Xcode
+        shell: bash
         run: |
           if [ -d "/Applications/Xcode_26.4.1.app/Contents/Developer" ]; then
-            sudo xcode-select -s /Applications/Xcode_26.4.1.app/Contents/Developer
-          else
-            echo "Using default Xcode: $(xcode-select -p)"
+            sudo xcode-select -s "/Applications/Xcode_26.4.1.app/Contents/Developer"
           fi
-
-      - name: Show tool versions
-        run: |
           xcodebuild -version
-          xcrun --sdk iphoneos --show-sdk-path
-          swiftc --version
-          clang --version | head -n 1
+          xcrun --sdk iphoneos --show-sdk-version
 
-      - name: Resolve source directory
-        id: src
+      - name: Locate project
+        id: project
+        shell: bash
         run: |
-          if [ -f "./build.sh" ]; then
-            echo "dir=." >> "$GITHUB_OUTPUT"
-          elif [ -f "./WQFiles-0.9.90/build.sh" ]; then
-            echo "dir=./WQFiles-0.9.90"
-            echo "dir=./WQFiles-0.9.90" >> "$GITHUB_OUTPUT"
+          if [ -f "build.sh" ]; then
+            PROJECT_DIR="."
           else
-            FOUND=$(find . -maxdepth 3 -name build.sh | head -n 1)
-            if [ -n "$FOUND" ]; then
-              DIR=$(dirname "$FOUND")
-              echo "dir=$DIR" >> "$GITHUB_OUTPUT"
-            else
-              echo "build.sh not found" >&2
+            BUILD_SCRIPT="$(find . -maxdepth 4 -type f -name build.sh -print -quit)"
+            if [ -z "$BUILD_SCRIPT" ]; then
+              echo "ERROR: No se encontro build.sh en el repositorio." >&2
               exit 1
             fi
+            PROJECT_DIR="$(dirname "$BUILD_SCRIPT")"
           fi
+          echo "dir=$PROJECT_DIR" >> "$GITHUB_OUTPUT"
+          echo "Proyecto: $PROJECT_DIR"
+          test -f "$PROJECT_DIR/Info.plist"
 
-      - name: Apply version (manual run)
+      - name: Set optional version
         if: ${{ github.event_name == 'workflow_dispatch' }}
-        working-directory: ${{ steps.src.outputs.dir }}
+        working-directory: ${{ steps.project.outputs.dir }}
+        shell: bash
         env:
           INPUT_VERSION: ${{ inputs.version }}
           INPUT_BUILD: ${{ inputs.build_number }}
+          RUN_NUMBER: ${{ github.run_number }}
         run: |
-          VERSION="$INPUT_VERSION"
-          BUILD="$INPUT_BUILD"
-          if [ -z "$BUILD" ]; then BUILD="${{ github.run_number }}"; fi
-          if [ -n "$VERSION" ]; then
-            /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $VERSION" Info.plist
+          if [ -n "$INPUT_VERSION" ]; then
+            /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $INPUT_VERSION" Info.plist
           fi
+          BUILD="$INPUT_BUILD"
+          if [ -z "$BUILD" ]; then BUILD="$RUN_NUMBER"; fi
           /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $BUILD" Info.plist
-          echo "App version: $(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' Info.plist) ($( /usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' Info.plist))"
+          /usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" Info.plist
+          /usr/libexec/PlistBuddy -c "Print :CFBundleVersion" Info.plist
 
-      - name: Resolve version
-        id: ver
-        working-directory: ${{ steps.src.outputs.dir }}
-        run: |
-          V=$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" Info.plist)
-          B=$(/usr/libexec/PlistBuddy -c "Print :CFBundleVersion" Info.plist)
-          echo "version=$V" >> "$GITHUB_OUTPUT"
-          echo "build=$B" >> "$GITHUB_OUTPUT"
-          echo "App version: $V ($B)"
-
-      - name: Build IPA
-        working-directory: ${{ steps.src.outputs.dir }}
+      - name: Build CASAWA IPA
+        working-directory: ${{ steps.project.outputs.dir }}
+        shell: bash
         env:
-          # Skip slow/flaky host regression tests in CI; build the IPA directly.
           WQ_SKIP_PREFLIGHT: "1"
-          # Tolerate new compiler warnings on newer Xcode SDKs.
           WQ_EXTRA_CFLAGS: "-Wno-error"
         run: |
           chmod +x build.sh
           ./build.sh
 
       - name: Verify IPA
-        working-directory: ${{ steps.src.outputs.dir }}
+        working-directory: ${{ steps.project.outputs.dir }}
+        shell: bash
         run: |
+          test -s WQFiles.ipa
           ls -lh WQFiles.ipa
           unzip -t WQFiles.ipa
 
       - name: Upload IPA artifact
         uses: actions/upload-artifact@v4
         with:
-          name: WQFiles-${{ steps.ver.outputs.version }}-${{ steps.ver.outputs.build }}
-          path: ${{ steps.src.outputs.dir }}/WQFiles.ipa
+          name: CASAWA-EXTERNAL-IPA-${{ github.run_number }}
+          path: ${{ steps.project.outputs.dir }}/WQFiles.ipa
           if-no-files-found: error
-
-  release:
-    if: startsWith(github.ref, 'refs/tags/')
-    needs: build
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - name: Download IPA artifact
-        uses: actions/download-artifact@v4
-        with:
-          pattern: WQFiles-*
-          merge-multiple: true
-
-      - name: Publish release asset
-        uses: softprops/action-gh-release@v2
-        with:
-          files: WQFiles.ipa
-          generate_release_notes: true
+          retention-days: 14
