@@ -9560,7 +9560,7 @@ static void wq_check_for_update(void (^show)(NSString *version))
             wq_log(@"update check: latest %@, this is %@%@", version, mine, newer ? @" (update available)" : @"");
             if (newer) show(version);
         });
-    }]];
+    }] resume];
     [session finishTasksAndInvalidate];   // or the session lives until the app quits
 }
 
@@ -13343,11 +13343,19 @@ static NSString *WQWebBaseURL(void) {
     NSURL *u = [NSURL URLWithString:urlStr];
     if (!u) return;
     _status.text = [NSString stringWithFormat:@"Descargando %@...", name];
+
     __weak typeof(self) weakSelf = self;
-    [[[NSURLSession sharedSession] downloadTaskWithURL:u completionHandler:^(NSURL * _Nonnull location, NSURLResponse * _Nullable resp, NSError * _Nonnull error) {
     NSURLSessionDownloadTask *downloadTask =
-        [[NSURLSession sharedSession] downloadTaskWithURL:u completionHandler:^(NSURL * _Nonnull location, NSURLResponse * _Nullable resp, NSError * _Nonnull error) {
-            if (error || !location) { self->_status.text = @"Error de red"; return; }
+        [[NSURLSession sharedSession] downloadTaskWithURL:u
+            completionHandler:^(NSURL * _Nullable location, NSURLResponse * _Nullable resp, NSError * _Nullable error) {
+        dispatch_async(dispatch_get_main_queue(), ^{
+            typeof(self) strongSelf = weakSelf;
+            if (!strongSelf) return;
+            if (error || !location) {
+                strongSelf->_status.text = @"Error de red";
+                return;
+            }
+
             NSFileManager *fm = NSFileManager.defaultManager;
             NSString *docs = NSSearchPathForDirectoriesInDomains(NSDocumentDirectory, NSUserDomainMask, YES).firstObject ?: NSTemporaryDirectory();
             NSString *base = [docs stringByAppendingPathComponent:@"WebDownloads"];
@@ -13360,16 +13368,17 @@ static NSString *WQWebBaseURL(void) {
                 NSData *d = [NSData dataWithContentsOfURL:location];
                 if (d) [d writeToFile:dest atomically:YES];
             }
-            self->_status.text = [NSString stringWithFormat:@"Guardado en: %@", dest];
-            UIAlertController *ok = [UIAlertController alertControllerWithTitle:@"Descargado" message:[NSString stringWithFormat:@"Archivo guardado en:\n%@\n\nPuedes moverlo a la carpeta del juego desde el explorador.", dest] preferredStyle:UIAlertControllerStyleAlert];
+            strongSelf->_status.text = [NSString stringWithFormat:@"Guardado en: %@", dest];
+            UIAlertController *ok = [UIAlertController alertControllerWithTitle:@"Descargado"
+                message:[NSString stringWithFormat:@"Archivo guardado en:\n%@\n\nPuedes moverlo a la carpeta del juego desde el explorador.", dest]
+                preferredStyle:UIAlertControllerStyleAlert];
             [ok addAction:[UIAlertAction actionWithTitle:@"OK" style:UIAlertActionStyleDefault handler:nil]];
-            [self presentViewController:ok animated:YES completion:nil];
-            [self.tableView reloadData];
+            [strongSelf presentViewController:ok animated:YES completion:nil];
+            [strongSelf.tableView reloadData];
         });
-    }]] resume];
     }];
     [downloadTask resume];
-
+}
 @end
 
 @interface WQRootViewController : UIViewController
