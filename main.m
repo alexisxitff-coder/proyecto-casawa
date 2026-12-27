@@ -13366,7 +13366,8 @@ static NSString *WQWebBaseURL(void) {
             [self presentViewController:ok animated:YES completion:nil];
             [self.tableView reloadData];
         });
-    }] resume];
+    }];
+    [validationTask resume];
 }
 
 @end
@@ -14046,8 +14047,9 @@ static BOOL wq_ios_supported(void)
     }
 
     __weak typeof(self) weakSelf = self;
-    [[NSURLSession sharedSession] dataTaskWithRequest:request completionHandler:
-     ^(NSData *data, NSURLResponse *response, NSError *error) {
+    NSURLSessionDataTask *validationTask =
+        [[NSURLSession sharedSession] dataTaskWithRequest:request
+                                        completionHandler:^(NSData *data, NSURLResponse *response, NSError *error) {
         dispatch_async(dispatch_get_main_queue(), ^{
             WQCSWVisualLoginViewController *strongSelf = weakSelf;
             if (!strongSelf) return;
