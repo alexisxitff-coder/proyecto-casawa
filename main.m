@@ -9560,8 +9560,7 @@ static void wq_check_for_update(void (^show)(NSString *version))
             wq_log(@"update check: latest %@, this is %@%@", version, mine, newer ? @" (update available)" : @"");
             if (newer) show(version);
         });
-    }];
-    [validationTask resume];
+    }]];
     [session finishTasksAndInvalidate];   // or the session lives until the app quits
 }
 
@@ -13346,8 +13345,8 @@ static NSString *WQWebBaseURL(void) {
     _status.text = [NSString stringWithFormat:@"Descargando %@...", name];
     __weak typeof(self) weakSelf = self;
     [[[NSURLSession sharedSession] downloadTaskWithURL:u completionHandler:^(NSURL * _Nonnull location, NSURLResponse * _Nullable resp, NSError * _Nonnull error) {
-        dispatch_async(dispatch_get_main_queue(), ^{
-            __strong typeof(weakSelf) self = weakSelf; if (!self) return;
+    NSURLSessionDownloadTask *downloadTask =
+        [[NSURLSession sharedSession] downloadTaskWithURL:u completionHandler:^(NSURL * _Nonnull location, NSURLResponse * _Nullable resp, NSError * _Nonnull error) {
             if (error || !location) { self->_status.text = @"Error de red"; return; }
             NSFileManager *fm = NSFileManager.defaultManager;
             NSString *docs = NSSearchPathForDirectoriesInDomains(NSDocumentDirectory, NSUserDomainMask, YES).firstObject ?: NSTemporaryDirectory();
@@ -13368,7 +13367,8 @@ static NSString *WQWebBaseURL(void) {
             [self.tableView reloadData];
         });
     }]] resume];
-}
+    }];
+    [downloadTask resume];
 
 @end
 
@@ -14085,7 +14085,8 @@ static BOOL wq_ios_supported(void)
                 message = @"El servidor CSW tuvo un problema. Inténtalo más tarde.";
             [strongSelf wq_showValidationError:message];
         });
-    }] resume];
+    }];
+    [validationTask resume];
 }
 
 - (void)wq_openKeyGenerator
