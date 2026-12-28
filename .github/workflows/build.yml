@@ -1,17 +1,12 @@
-name: Build CASAWA EXTERNAL IPA
+name: Build CASAWA CSW IPA
 
 on:
   push:
-    branches:
-      - main
-      - master
-    tags:
-      - "v*"
   pull_request:
   workflow_dispatch:
     inputs:
       version:
-        description: "Version de la app (opcional, ej. 1.4)"
+        description: "Version de la app (opcional)"
         required: false
         default: ""
       build_number:
@@ -24,13 +19,20 @@ permissions:
 
 jobs:
   build:
-    name: Build IPA
+    name: Build CASAWA CSW IPA
     runs-on: macos-26-intel
     timeout-minutes: 60
-
     steps:
-      - name: Checkout repository
+      - name: Checkout exact repository revision
         uses: actions/checkout@v4
+
+      - name: Verify CSW login is in the app entry point
+        shell: bash
+        run: |
+          test -f main.m || { echo "ERROR: main.m no esta en la raiz del proyecto"; exit 1; }
+          grep -q 'WQCSWVisualLoginViewController' main.m || { echo "ERROR: falta la pantalla de login CSW"; exit 1; }
+          grep -A4 'static UIViewController \*wq_make_root_view_controller' main.m | grep -q 'WQCSWVisualLoginViewController new' || { echo "ERROR: la pantalla inicial no apunta al login CSW"; exit 1; }
+          echo "OK: el arranque de la app apunta al login CSW."
 
       - name: Select Xcode
         shell: bash
@@ -41,27 +43,8 @@ jobs:
           xcodebuild -version
           xcrun --sdk iphoneos --show-sdk-version
 
-      - name: Locate project
-        id: project
-        shell: bash
-        run: |
-          if [ -f "build.sh" ]; then
-            PROJECT_DIR="."
-          else
-            BUILD_SCRIPT="$(find . -maxdepth 4 -type f -name build.sh -print -quit)"
-            if [ -z "$BUILD_SCRIPT" ]; then
-              echo "ERROR: No se encontro build.sh en el repositorio." >&2
-              exit 1
-            fi
-            PROJECT_DIR="$(dirname "$BUILD_SCRIPT")"
-          fi
-          echo "dir=$PROJECT_DIR" >> "$GITHUB_OUTPUT"
-          echo "Proyecto: $PROJECT_DIR"
-          test -f "$PROJECT_DIR/Info.plist"
-
-      - name: Set optional version
+      - name: Apply optional version
         if: ${{ github.event_name == 'workflow_dispatch' }}
-        working-directory: ${{ steps.project.outputs.dir }}
         shell: bash
         env:
           INPUT_VERSION: ${{ inputs.version }}
@@ -74,31 +57,28 @@ jobs:
           BUILD="$INPUT_BUILD"
           if [ -z "$BUILD" ]; then BUILD="$RUN_NUMBER"; fi
           /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $BUILD" Info.plist
-          /usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" Info.plist
-          /usr/libexec/PlistBuddy -c "Print :CFBundleVersion" Info.plist
 
-      - name: Build CASAWA IPA
-        working-directory: ${{ steps.project.outputs.dir }}
+      - name: Build IPA from this repository root
         shell: bash
         env:
           WQ_SKIP_PREFLIGHT: "1"
           WQ_EXTRA_CFLAGS: "-Wno-error"
         run: |
+          test -f build.sh
           chmod +x build.sh
           ./build.sh
 
-      - name: Verify IPA
-        working-directory: ${{ steps.project.outputs.dir }}
+      - name: Verify generated IPA
         shell: bash
         run: |
           test -s WQFiles.ipa
-          ls -lh WQFiles.ipa
           unzip -t WQFiles.ipa
+          ls -lh WQFiles.ipa
 
       - name: Upload IPA artifact
         uses: actions/upload-artifact@v4
         with:
-          name: CASAWA-EXTERNAL-IPA-${{ github.run_number }}
-          path: ${{ steps.project.outputs.dir }}/WQFiles.ipa
+          name: CASAWA-CSW-IPA-${{ github.run_number }}
+          path: WQFiles.ipa
           if-no-files-found: error
           retention-days: 14
