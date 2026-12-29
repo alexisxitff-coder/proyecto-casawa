@@ -13755,11 +13755,14 @@ static NSData *wq_csw_fetch_data(NSURL *url, NSError **error)
     return taskError ? nil : result;
 }
 
-// WQ's own import/replace: streams the file into place inside the folder and,
-// when the file already exists, asks "Replace existing file?" backing it up
-// first. Declared here because it lives in WQDirViewController's implementation.
+// WQ's own import machinery: declared here because it lives in
+// WQDirViewController's implementation. importFiles:…replacing: pastes the
+// file with no question (backing up what it replaces); importSingleFile: asks
+// "Replace existing file?" first.
 @interface WQDirViewController (CSWFileApply)
 - (void)importSingleFile:(NSString *)source;
+- (void)importFiles:(NSArray<NSString *> *)sources into:(NSString *)dir
+          replacing:(NSDictionary<NSString *, NSDictionary *> *)versions;
 @end
 
 // The file screen: shows the file published on the panel for this game and
@@ -14072,25 +14075,35 @@ static NSData *wq_csw_fetch_data(NSURL *url, NSError **error)
     return [[docs stringByAppendingPathComponent:@"CSWRestore"] stringByAppendingPathComponent:serverPath];
 }
 
-// Opens the game's folder with WQ's own browser at the target directory and
-// hands it the staged file: WQ then runs its import/replace (with backup) on
-// it, so the replacement always goes through the original WQ source.
+// Opens the game's folder with WQ's own browser and immediately pastes the
+// staged file into it through WQ's import: the file uploaded on the page goes
+// in first (WQ backs up whatever it replaces), and the Original button later
+// puts the original back the same way. No direct write anywhere.
 - (void)wq_openFolderFor:(NSString *)targetPath staged:(NSString *)stagePath
 {
-    if (![NSFileManager.defaultManager fileExistsAtPath:stagePath]) {
+    NSFileManager *fm = NSFileManager.defaultManager;
+    if (![fm fileExistsAtPath:stagePath]) {
         _status.text = @"No se pudo preparar el archivo para WQ.";
         return;
     }
     NSString *dirPath = targetPath.stringByDeletingLastPathComponent;
-    [NSFileManager.defaultManager createDirectoryAtPath:dirPath
-                             withIntermediateDirectories:YES attributes:nil error:nil];
+    [fm createDirectoryAtPath:dirPath withIntermediateDirectories:YES attributes:nil error:nil];
+
+    BOOL targetExists = [fm fileExistsAtPath:targetPath];
+    NSDictionary *version = targetExists ? wq_file_version(targetPath) : nil;
 
     WQDirViewController *dir = [[WQDirViewController alloc] initWithPath:dirPath title:nil];
     [self.navigationController pushViewController:dir animated:YES];
-    _status.text = @"Carpeta del juego abierta ✓  •  pulsa «Replace» para confirmar (WQ respalda el original).";
-    // The folder needs to be on screen before WQ presents its alert/HUD.
+    _status.text = @"Pegando el archivo en la carpeta del juego… (WQ respalda el original)";
+    // The folder needs to be on screen before WQ presents its HUD.
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.6 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
-        [dir importSingleFile:stagePath];
+        if (targetExists && !version) {
+            // What's there can't be identified: WQ asks before replacing it.
+            [dir importSingleFile:stagePath];
+            return;
+        }
+        NSDictionary *versions = version ? @{stagePath: version} : @{};
+        [dir importFiles:@[stagePath] into:dirPath replacing:versions];
     });
 }
 
