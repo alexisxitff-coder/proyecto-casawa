@@ -14638,17 +14638,21 @@ static BOOL wq_full_scan_has_background_time(void)
 }
 
 @interface WQAppDelegate : UIResponder <UIApplicationDelegate>
+@property (nonatomic, strong) UIWindow *window;
 @end
 
 @implementation WQAppDelegate
 
-- (UISceneConfiguration *)application:(UIApplication *)application
-configurationForConnectingSceneSession:(UISceneSession *)session
-                              options:(UISceneConnectionOptions *)options
+// Use the classic application lifecycle explicitly. This avoids relying on a
+// scene configuration that may not be selected by the installed host/runtime.
+- (BOOL)application:(UIApplication *)application didFinishLaunchingWithOptions:(NSDictionary *)launchOptions
 {
-    UISceneConfiguration *config = [[UISceneConfiguration alloc] initWithName:@"Default" sessionRole:session.role];
-    config.delegateClass = WQSceneDelegate.class;
-    return config;
+    (void)application;
+    (void)launchOptions;
+    self.window = [[UIWindow alloc] initWithFrame:UIScreen.mainScreen.bounds];
+    self.window.rootViewController = wq_make_root_view_controller();
+    [self.window makeKeyAndVisible];
+    return YES;
 }
 
 @end
