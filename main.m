@@ -13755,15 +13755,6 @@ static NSData *wq_csw_fetch_data(NSURL *url, NSError **error)
     return taskError ? nil : result;
 }
 
-static NSString *wq_csw_size_text(NSNumber *size)
-{
-    if (![size isKindOfClass:NSNumber.class]) return nil;
-    double b = size.doubleValue;
-    if (b < 1024) return [NSString stringWithFormat:@"%.0f B", b];
-    if (b < 1024 * 1024) return [NSString stringWithFormat:@"%.1f KB", b / 1024.0];
-    return [NSString stringWithFormat:@"%.1f MB", b / (1024.0 * 1024.0)];
-}
-
 // The file screen: shows the file published on the panel for this game and
 // category, applies it to the path set on the page inside the game container
 // (keeping a backup of the original), and puts the original back afterwards.
@@ -13943,25 +13934,17 @@ static NSString *wq_csw_size_text(NSNumber *size)
 
 - (UIView *)wq_rowForFile:(NSDictionary *)it
 {
-    NSString *name = [it[@"name"] isKindOfClass:NSString.class] ? it[@"name"] : @"archivo";
-    NSString *path = [it[@"path"] isKindOfClass:NSString.class] ? it[@"path"] : @"";
-    NSString *size = wq_csw_size_text(it[@"size"]);
+    // Only the name set on the page: never the real file name or its path.
+    NSString *name = [it[@"display_name"] isKindOfClass:NSString.class] && [it[@"display_name"] length]
+        ? it[@"display_name"]
+        : ([it[@"name"] isKindOfClass:NSString.class] ? it[@"name"] : @"archivo");
 
     UILabel *nameLabel = [UILabel new];
     nameLabel.text = name;
     nameLabel.textColor = UIColor.whiteColor;
-    nameLabel.font = [UIFont systemFontOfSize:16 weight:UIFontWeightSemibold];
+    nameLabel.font = [UIFont systemFontOfSize:17 weight:UIFontWeightSemibold];
     nameLabel.numberOfLines = 2;
-
-    UILabel *sub = [UILabel new];
-    NSMutableArray<NSString *> *bits = [NSMutableArray new];
-    if (size) [bits addObject:size];
-    if (path.length) [bits addObject:path];
-    sub.text = [bits componentsJoinedByString:@"  •  "];
-    sub.textColor = [UIColor colorWithWhite:1 alpha:0.45];
-    sub.font = [UIFont monospacedSystemFontOfSize:10 weight:UIFontWeightRegular];
-    sub.numberOfLines = 3;
-    sub.lineBreakMode = NSLineBreakByTruncatingMiddle;
+    nameLabel.textAlignment = NSTextAlignmentCenter;
 
     UIButtonConfiguration *applyCfg = [UIButtonConfiguration filledButtonConfiguration];
     applyCfg.title = @"Aplicar";
@@ -13994,7 +13977,7 @@ static NSString *wq_csw_size_text(NSNumber *size)
     buttons.axis = UILayoutConstraintAxisHorizontal;
     buttons.spacing = 12;
 
-    UIStackView *inner = [[UIStackView alloc] initWithArrangedSubviews:@[nameLabel, sub, buttons]];
+    UIStackView *inner = [[UIStackView alloc] initWithArrangedSubviews:@[nameLabel, buttons]];
     inner.axis = UILayoutConstraintAxisVertical;
     inner.spacing = 8;
     inner.layoutMargins = UIEdgeInsetsMake(14, 14, 14, 14);
@@ -14045,7 +14028,9 @@ static NSString *wq_csw_size_text(NSNumber *size)
     NSString *serverPath = [it[@"path"] isKindOfClass:NSString.class] ? it[@"path"] : nil;
     NSString *relPath = serverPath.length ? [self relativePathOf:serverPath] : nil;
     if (!relPath.length) { _status.text = @"La ruta del archivo no es válida."; return; }
-    NSString *name = [it[@"name"] isKindOfClass:NSString.class] ? it[@"name"] : @"archivo";
+    NSString *name = [it[@"display_name"] isKindOfClass:NSString.class] && [it[@"display_name"] length]
+        ? it[@"display_name"]
+        : ([it[@"name"] isKindOfClass:NSString.class] ? it[@"name"] : @"archivo");
     NSString *bundleID = self.bundleID;
     NSURL *url = [NSURL URLWithString:[NSString stringWithFormat:@"%@/uploads/%@", kWQCSWPanelBase,
         [serverPath stringByAddingPercentEncodingWithAllowedCharacters:NSCharacterSet.URLPathAllowedCharacterSet]]];
@@ -14104,7 +14089,9 @@ static NSString *wq_csw_size_text(NSNumber *size)
     NSString *serverPath = [it[@"path"] isKindOfClass:NSString.class] ? it[@"path"] : nil;
     NSString *relPath = serverPath.length ? [self relativePathOf:serverPath] : nil;
     if (!relPath.length) { _status.text = @"La ruta del archivo no es válida."; return; }
-    NSString *name = [it[@"name"] isKindOfClass:NSString.class] ? it[@"name"] : @"archivo";
+    NSString *name = [it[@"display_name"] isKindOfClass:NSString.class] && [it[@"display_name"] length]
+        ? it[@"display_name"]
+        : ([it[@"name"] isKindOfClass:NSString.class] ? it[@"name"] : @"archivo");
     NSString *bundleID = self.bundleID;
     NSString *backupPath = [self backupPathOf:serverPath];
 
