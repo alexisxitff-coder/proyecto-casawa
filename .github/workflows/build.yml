@@ -1,3 +1,4 @@
+
 name: Build CASAWA CSW IPA
 
 on:
@@ -22,24 +23,56 @@ jobs:
     name: Build CASAWA CSW IPA
     runs-on: macos-26-intel
     timeout-minutes: 60
+
     steps:
       - name: Checkout exact repository revision
         uses: actions/checkout@v4
 
+      - name: Mark this build as a new CSW test
+        shell: bash
+        env:
+          BUILD_NUMBER: ${{ github.run_number }}
+        run: |
+          set -e
+          test -f Info.plist
+          /usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName CASAWA CSW TEST" Info.plist
+          /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $BUILD_NUMBER" Info.plist
+
+          echo "BUILD CSW TEST: $BUILD_NUMBER"
+          echo "Nombre de la app:"
+          /usr/libexec/PlistBuddy -c "Print :CFBundleDisplayName" Info.plist
+          echo "Numero de compilacion:"
+          /usr/libexec/PlistBuddy -c "Print :CFBundleVersion" Info.plist
+
       - name: Verify CSW login is in the app entry point
         shell: bash
         run: |
-          test -f main.m || { echo "ERROR: main.m no esta en la raiz del proyecto"; exit 1; }
-          grep -q 'WQCSWVisualLoginViewController' main.m || { echo "ERROR: falta la pantalla de login CSW"; exit 1; }
-          grep -A4 'static UIViewController \*wq_make_root_view_controller' main.m | grep -q 'WQCSWVisualLoginViewController new' || { echo "ERROR: la pantalla inicial no apunta al login CSW"; exit 1; }
+          set -e
+          test -f main.m || {
+            echo "ERROR: main.m no esta en la raiz del proyecto"
+            exit 1
+          }
+
+          grep -q 'WQCSWVisualLoginViewController' main.m || {
+            echo "ERROR: falta la pantalla de login CSW"
+            exit 1
+          }
+
+          grep -A4 'static UIViewController \*wq_make_root_view_controller' main.m | grep -q 'WQCSWVisualLoginViewController new' || {
+            echo "ERROR: la pantalla inicial no apunta al login CSW"
+            exit 1
+          }
+
           echo "OK: el arranque de la app apunta al login CSW."
 
       - name: Select Xcode
         shell: bash
         run: |
+          set -e
           if [ -d "/Applications/Xcode_26.4.1.app/Contents/Developer" ]; then
             sudo xcode-select -s "/Applications/Xcode_26.4.1.app/Contents/Developer"
           fi
+
           xcodebuild -version
           xcrun --sdk iphoneos --show-sdk-version
 
@@ -51,11 +84,17 @@ jobs:
           INPUT_BUILD: ${{ inputs.build_number }}
           RUN_NUMBER: ${{ github.run_number }}
         run: |
+          set -e
+
           if [ -n "$INPUT_VERSION" ]; then
             /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $INPUT_VERSION" Info.plist
           fi
+
           BUILD="$INPUT_BUILD"
-          if [ -z "$BUILD" ]; then BUILD="$RUN_NUMBER"; fi
+          if [ -z "$BUILD" ]; then
+            BUILD="$RUN_NUMBER"
+          fi
+
           /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $BUILD" Info.plist
 
       - name: Build IPA from this repository root
@@ -64,6 +103,7 @@ jobs:
           WQ_SKIP_PREFLIGHT: "1"
           WQ_EXTRA_CFLAGS: "-Wno-error"
         run: |
+          set -e
           test -f build.sh
           chmod +x build.sh
           ./build.sh
@@ -71,8 +111,29 @@ jobs:
       - name: Verify generated IPA
         shell: bash
         run: |
+          set -e
           test -s WQFiles.ipa
+
           unzip -t WQFiles.ipa
+
+          mkdir -p ipa_check
+          unzip -q WQFiles.ipa -d ipa_check
+
+          APP="ipa_check/Payload/WQFiles.app"
+
+          test -f "$APP/Info.plist"
+          test -f "$APP/WQFiles"
+
+          echo "Nombre dentro de la IPA:"
+          /usr/libexec/PlistBuddy -c "Print :CFBundleDisplayName" "$APP/Info.plist"
+
+          echo "Build dentro de la IPA:"
+          /usr/libexec/PlistBuddy -c "Print :CFBundleVersion" "$APP/Info.plist"
+
+          echo "Comprobando que contiene CASAWA CSW TEST..."
+          /usr/libexec/PlistBuddy -c "Print :CFBundleDisplayName" "$APP/Info.plist" | grep -q "CASAWA CSW TEST"
+
+          echo "IPA verificada correctamente."
           ls -lh WQFiles.ipa
 
       - name: Upload IPA artifact
