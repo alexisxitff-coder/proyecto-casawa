@@ -13413,16 +13413,9 @@ static NSString *WQWebBaseURL(void) {
     }]];
     start.translatesAutoresizingMaskIntoConstraints = NO;
 
-    UIButtonConfiguration *webConfig = [UIButtonConfiguration tintedButtonConfiguration];
-    webConfig.title = @"Archivos Web";
-    webConfig.cornerStyle = UIButtonConfigurationCornerStyleLarge;
-    webConfig.contentInsets = NSDirectionalEdgeInsetsMake(14, 28, 14, 28);
-    UIButton *web = [UIButton buttonWithConfiguration:webConfig primaryAction:[UIAction actionWithHandler:^(__kindof UIAction *__unused action) {
-        [weakSelf.navigationController pushViewController:[WQWebDownloadsViewController new] animated:YES];
-    }]];
-    web.translatesAutoresizingMaskIntoConstraints = NO;
+    // No "Archivos Web" button: the web downloads screen is not reachable.
 
-    UIStackView *stack = [[UIStackView alloc] initWithArrangedSubviews:@[version, start, web]];
+    UIStackView *stack = [[UIStackView alloc] initWithArrangedSubviews:@[version, start]];
     stack.axis = UILayoutConstraintAxisVertical;
     stack.alignment = UIStackViewAlignmentCenter;
     stack.spacing = 16;
@@ -13705,6 +13698,457 @@ static BOOL wq_ios_supported(void)
 
 @end
 
+#pragma mark - CSW file apply
+
+static NSString *const kWQCSWPanelBase = @"https://9gn8b76wff.apps.bot-hosting.cloud";
+
+// The data container of a game (bundle id): the app database first, then the
+// identifier each folder on disk carries. Grants access on the way.
+// Blocking: run it off the main thread.
+static NSString *wq_game_container_for_bundle(NSString *bundleID)
+{
+    if (!WQAppsSupportBundleIDValid(bundleID)) return nil;
+    if (!wq_display_names_loaded()) wq_load_display_names();
+    NSString *home = [NSHomeDirectory() stringByResolvingSymlinksInPath];
+    struct stat st;
+    for (NSString *path in wq_ls_container_paths(nil)) {
+        if (![path hasPrefix:@"/private/var/mobile/Containers/Data/Application/"]) continue;
+        if (![wq_bundle_id_for_container(path) isEqualToString:bundleID]) continue;
+        if ([[path stringByResolvingSymlinksInPath] isEqualToString:home]) continue;
+        if (wq_grant(path) && wq_stat(path, &st) && S_ISDIR(st.st_mode)) return path;
+    }
+    // Not in the database (many containers are missing): look on disk for the
+    // identifier each folder carries.
+    for (NSString *path in wq_enumerate(@"/private/var/mobile/Containers/Data/Application", 0, nil, nil) ?: @[]) {
+        if ([[path stringByResolvingSymlinksInPath] isEqualToString:home]) continue;
+        if (!(wq_grant(path) && wq_stat(path, &st) && S_ISDIR(st.st_mode))) continue;
+        if ([wq_container_label(path) isEqualToString:bundleID]) return path;
+    }
+    return nil;
+}
+
+// Blocking GET with a 30 s timeout. Run off the main thread.
+static NSData *wq_csw_fetch_data(NSURL *url, NSError **error)
+{
+    __block NSData *result = nil;
+    __block NSError *taskError = nil;
+    dispatch_semaphore_t sem = dispatch_semaphore_create(0);
+    NSURLSessionDataTask *task = [[NSURLSession sharedSession] dataTaskWithURL:url
+        completionHandler:^(NSData *data, NSURLResponse *response, NSError *err) {
+        if (err) taskError = err;
+        else if ([response isKindOfClass:NSHTTPURLResponse.class] &&
+                 ((NSHTTPURLResponse *)response).statusCode >= 400)
+            taskError = [NSError errorWithDomain:@"CSWPanel"
+                                            code:((NSHTTPURLResponse *)response).statusCode
+                                        userInfo:@{NSLocalizedDescriptionKey: @"El servidor devolvió un error."}];
+        else result = data;
+        dispatch_semaphore_signal(sem);
+    }];
+    [task resume];
+    if (dispatch_semaphore_wait(sem, dispatch_time(DISPATCH_TIME_NOW, (int64_t)(30 * NSEC_PER_SEC))) != 0) {
+        [task cancel];
+        if (error) *error = [NSError errorWithDomain:@"CSWPanel" code:-1
+                                            userInfo:@{NSLocalizedDescriptionKey: @"Se agotó el tiempo de espera."}];
+        return nil;
+    }
+    if (error) *error = taskError;
+    return taskError ? nil : result;
+}
+
+static NSString *wq_csw_size_text(NSNumber *size)
+{
+    if (![size isKindOfClass:NSNumber.class]) return nil;
+    double b = size.doubleValue;
+    if (b < 1024) return [NSString stringWithFormat:@"%.0f B", b];
+    if (b < 1024 * 1024) return [NSString stringWithFormat:@"%.1f KB", b / 1024.0];
+    return [NSString stringWithFormat:@"%.1f MB", b / (1024.0 * 1024.0)];
+}
+
+// The file screen: shows the file published on the panel for this game and
+// category, applies it to the path set on the page inside the game container
+// (keeping a backup of the original), and puts the original back afterwards.
+// The web panel is not reachable from here.
+@interface WQCSWFileApplyViewController : UIViewController
+- (instancetype)initWithGame:(NSString *)game category:(NSString *)category;
+@end
+
+@implementation WQCSWFileApplyViewController {
+    NSString *_game;
+    NSString *_category;
+    NSArray<NSDictionary *> *_files;
+    UIStackView *_content;
+    UIStackView *_rows;
+    UILabel *_status;
+    NSMutableArray<UIButton *> *_actions;
+    BOOL _busy;
+}
+
+- (instancetype)initWithGame:(NSString *)game category:(NSString *)category
+{
+    if ((self = [super init])) {
+        _game = [game copy] ?: @"";
+        _category = [category copy] ?: @"";
+        _actions = [NSMutableArray new];
+    }
+    return self;
+}
+
+// The panel stores files under uploads/<juego>/<categoria>/<ruta>.
+- (NSString *)serverGame
+{
+    if ([_game isEqualToString:@"Free Fire MAX"]) return @"freefiremax";
+    if ([_game isEqualToString:@"Free Fire"]) return @"freefire";
+    return nil;   // "Otro" has no folder on the panel
+}
+
+- (NSString *)serverCategory
+{
+    if ([_category isEqualToString:@"Hologramas"]) return @"hologramas";
+    if ([_category isEqualToString:@"Otro"]) return @"otros";
+    return @"aimbots";   // Aimbot, SIN ANTENA, CON ANTENA
+}
+
+- (NSString *)bundleID
+{
+    return [_game isEqualToString:@"Free Fire MAX"] ? @"com.dts.freefiremax" : @"com.dts.freefireth";
+}
+
+- (void)viewDidLoad
+{
+    [super viewDidLoad];
+    self.view.backgroundColor = [UIColor colorWithRed:0.035 green:0.040 blue:0.050 alpha:1.0];
+    self.navigationItem.largeTitleDisplayMode = UINavigationItemLargeTitleDisplayModeNever;
+    self.navigationController.navigationBarHidden = NO;
+    self.navigationController.navigationBar.tintColor = UIColor.whiteColor;
+    self.navigationController.navigationBar.barStyle = UIBarStyleBlack;
+    self.navigationItem.title = _category.length ? _category : @"Archivo";
+
+    UIScrollView *scroll = [UIScrollView new];
+    scroll.translatesAutoresizingMaskIntoConstraints = NO;
+    scroll.alwaysBounceVertical = YES;
+    [self.view addSubview:scroll];
+    _content = [UIStackView new];
+    _content.translatesAutoresizingMaskIntoConstraints = NO;
+    _content.axis = UILayoutConstraintAxisVertical;
+    _content.alignment = UIStackViewAlignmentFill;
+    _content.spacing = 17;
+    [scroll addSubview:_content];
+
+    UILabel *title = [UILabel new];
+    title.text = _category.length ? _category : @"Archivo";
+    title.textColor = UIColor.whiteColor;
+    title.font = [UIFont systemFontOfSize:30 weight:UIFontWeightHeavy];
+    title.textAlignment = NSTextAlignmentCenter;
+    title.numberOfLines = 2;
+    [_content addArrangedSubview:title];
+
+    UILabel *subtitle = [UILabel new];
+    subtitle.text = _game.uppercaseString;
+    subtitle.textColor = [UIColor colorWithWhite:1 alpha:0.48];
+    subtitle.font = [UIFont systemFontOfSize:10 weight:UIFontWeightSemibold];
+    subtitle.textAlignment = NSTextAlignmentCenter;
+    subtitle.numberOfLines = 2;
+    [_content addArrangedSubview:subtitle];
+    [_content setCustomSpacing:18 afterView:subtitle];
+
+    _status = [UILabel new];
+    _status.textColor = [UIColor colorWithWhite:1 alpha:0.55];
+    _status.font = [UIFont systemFontOfSize:13 weight:UIFontWeightMedium];
+    _status.textAlignment = NSTextAlignmentCenter;
+    _status.numberOfLines = 0;
+    _status.text = @"Cargando archivo…";
+    [_content addArrangedSubview:_status];
+
+    _rows = [UIStackView new];
+    _rows.axis = UILayoutConstraintAxisVertical;
+    _rows.alignment = UIStackViewAlignmentFill;
+    _rows.spacing = 14;
+    [_content addArrangedSubview:_rows];
+
+    UIButtonConfiguration *backCfg = [UIButtonConfiguration filledButtonConfiguration];
+    backCfg.title = @"Volver";
+    backCfg.image = [UIImage systemImageNamed:@"arrow.left"];
+    backCfg.imagePadding = 8;
+    backCfg.baseBackgroundColor = [UIColor colorWithWhite:0.075 alpha:1];
+    backCfg.baseForegroundColor = UIColor.whiteColor;
+    backCfg.cornerStyle = UIButtonConfigurationCornerStyleCapsule;
+    backCfg.contentInsets = NSDirectionalEdgeInsetsMake(16, 22, 16, 22);
+    __weak typeof(self) weakSelf = self;
+    UIButton *back = [UIButton buttonWithConfiguration:backCfg primaryAction:[UIAction actionWithHandler:^(__kindof UIAction *__unused action) {
+        [weakSelf.navigationController popViewControllerAnimated:YES];
+    }]];
+    UIStackView *backRow = [[UIStackView alloc] initWithArrangedSubviews:@[back]];
+    backRow.alignment = UIStackViewAlignmentCenter;
+    [_content addArrangedSubview:backRow];
+
+    [NSLayoutConstraint activateConstraints:@[
+        [scroll.topAnchor constraintEqualToAnchor:self.view.safeAreaLayoutGuide.topAnchor constant:8],
+        [scroll.bottomAnchor constraintEqualToAnchor:self.view.bottomAnchor],
+        [scroll.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor],
+        [scroll.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor],
+        [_content.topAnchor constraintEqualToAnchor:scroll.contentLayoutGuide.topAnchor constant:12],
+        [_content.bottomAnchor constraintEqualToAnchor:scroll.contentLayoutGuide.bottomAnchor constant:-24],
+        [_content.leadingAnchor constraintEqualToAnchor:scroll.contentLayoutGuide.leadingAnchor constant:22],
+        [_content.trailingAnchor constraintEqualToAnchor:scroll.contentLayoutGuide.trailingAnchor constant:-22],
+        [_content.widthAnchor constraintEqualToAnchor:scroll.frameLayoutGuide.widthAnchor constant:-44]
+    ]];
+
+    [self wq_loadFiles];
+}
+
+- (void)wq_loadFiles
+{
+    NSString *juego = self.serverGame;
+    if (!juego) {
+        _status.text = @"Esta categoría solo aplica a Free Fire o Free Fire MAX.";
+        return;
+    }
+    NSString *urlStr = [NSString stringWithFormat:@"%@/api/files?juego=%@&categoria=%@",
+                        kWQCSWPanelBase, juego, self.serverCategory];
+    NSURL *url = [NSURL URLWithString:urlStr];
+    if (!url) { _status.text = @"URL inválida."; return; }
+    __weak typeof(self) weakSelf = self;
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+        NSError *err = nil;
+        NSData *data = wq_csw_fetch_data(url, &err);
+        id json = data ? [NSJSONSerialization JSONObjectWithData:data options:0 error:nil] : nil;
+        NSArray *files = [json isKindOfClass:NSDictionary.class] && [json[@"files"] isKindOfClass:NSArray.class]
+            ? json[@"files"] : nil;
+        dispatch_async(dispatch_get_main_queue(), ^{
+            __strong typeof(weakSelf) self = weakSelf; if (!self) return;
+            if (err || !files) {
+                self->_status.text = @"No se pudo cargar el archivo. Revisa tu conexión e inténtalo otra vez.";
+                return;
+            }
+            self->_files = files;
+            [self wq_renderFiles];
+        });
+    });
+}
+
+- (void)wq_renderFiles
+{
+    for (UIView *v in _rows.arrangedSubviews) {
+        [_rows removeArrangedSubview:v];
+        [v removeFromSuperview];
+    }
+    if (!_files.count) {
+        _status.text = @"No hay archivos publicados para esta categoría.";
+        return;
+    }
+    _status.text = _files.count == 1 ? @"1 archivo disponible" :
+        [NSString stringWithFormat:@"%lu archivos disponibles", (unsigned long)_files.count];
+    for (NSUInteger i = 0; i < _files.count; i++) [_rows addArrangedSubview:[self wq_rowForFile:_files[i]]];
+}
+
+- (UIView *)wq_rowForFile:(NSDictionary *)it
+{
+    NSString *name = [it[@"name"] isKindOfClass:NSString.class] ? it[@"name"] : @"archivo";
+    NSString *path = [it[@"path"] isKindOfClass:NSString.class] ? it[@"path"] : @"";
+    NSString *size = wq_csw_size_text(it[@"size"]);
+
+    UILabel *nameLabel = [UILabel new];
+    nameLabel.text = name;
+    nameLabel.textColor = UIColor.whiteColor;
+    nameLabel.font = [UIFont systemFontOfSize:16 weight:UIFontWeightSemibold];
+    nameLabel.numberOfLines = 2;
+
+    UILabel *sub = [UILabel new];
+    NSMutableArray<NSString *> *bits = [NSMutableArray new];
+    if (size) [bits addObject:size];
+    if (path.length) [bits addObject:path];
+    sub.text = [bits componentsJoinedByString:@"  •  "];
+    sub.textColor = [UIColor colorWithWhite:1 alpha:0.45];
+    sub.font = [UIFont monospacedSystemFontOfSize:10 weight:UIFontWeightRegular];
+    sub.numberOfLines = 3;
+    sub.lineBreakMode = NSLineBreakByTruncatingMiddle;
+
+    UIButtonConfiguration *applyCfg = [UIButtonConfiguration filledButtonConfiguration];
+    applyCfg.title = @"Aplicar";
+    applyCfg.image = [UIImage systemImageNamed:@"arrow.down.circle.fill"];
+    applyCfg.imagePadding = 7;
+    applyCfg.baseBackgroundColor = UIColor.whiteColor;
+    applyCfg.baseForegroundColor = UIColor.blackColor;
+    applyCfg.cornerStyle = UIButtonConfigurationCornerStyleCapsule;
+    applyCfg.contentInsets = NSDirectionalEdgeInsetsMake(12, 18, 12, 18);
+    __weak typeof(self) weakSelf = self;
+    UIButton *apply = [UIButton buttonWithConfiguration:applyCfg primaryAction:[UIAction actionWithHandler:^(__kindof UIAction *__unused action) {
+        [weakSelf wq_applyFile:it];
+    }]];
+
+    UIButtonConfiguration *restoreCfg = [UIButtonConfiguration filledButtonConfiguration];
+    restoreCfg.title = @"Original";
+    restoreCfg.image = [UIImage systemImageNamed:@"arrow.uturn.backward.circle"];
+    restoreCfg.imagePadding = 7;
+    restoreCfg.baseBackgroundColor = [UIColor colorWithWhite:0.075 alpha:1];
+    restoreCfg.baseForegroundColor = UIColor.whiteColor;
+    restoreCfg.cornerStyle = UIButtonConfigurationCornerStyleCapsule;
+    restoreCfg.contentInsets = NSDirectionalEdgeInsetsMake(12, 18, 12, 18);
+    UIButton *restore = [UIButton buttonWithConfiguration:restoreCfg primaryAction:[UIAction actionWithHandler:^(__kindof UIAction *__unused action) {
+        [weakSelf wq_restoreFile:it];
+    }]];
+    [_actions addObject:apply];
+    [_actions addObject:restore];
+
+    UIStackView *buttons = [[UIStackView alloc] initWithArrangedSubviews:@[apply, restore]];
+    buttons.axis = UILayoutConstraintAxisHorizontal;
+    buttons.spacing = 12;
+
+    UIStackView *inner = [[UIStackView alloc] initWithArrangedSubviews:@[nameLabel, sub, buttons]];
+    inner.axis = UILayoutConstraintAxisVertical;
+    inner.spacing = 8;
+    inner.layoutMargins = UIEdgeInsetsMake(14, 14, 14, 14);
+    inner.layoutMarginsRelativeArrangement = YES;
+
+    UIView *card = [UIView new];
+    card.backgroundColor = [UIColor colorWithWhite:1 alpha:0.06];
+    card.layer.cornerRadius = 14;
+    card.layer.borderWidth = 1;
+    card.layer.borderColor = [UIColor colorWithWhite:1 alpha:0.10].CGColor;
+    inner.translatesAutoresizingMaskIntoConstraints = NO;
+    [card addSubview:inner];
+    [NSLayoutConstraint activateConstraints:@[
+        [inner.topAnchor constraintEqualToAnchor:card.topAnchor],
+        [inner.bottomAnchor constraintEqualToAnchor:card.bottomAnchor],
+        [inner.leadingAnchor constraintEqualToAnchor:card.leadingAnchor],
+        [inner.trailingAnchor constraintEqualToAnchor:card.trailingAnchor],
+    ]];
+    return card;
+}
+
+- (void)wq_setActionsEnabled:(BOOL)enabled
+{
+    for (UIButton *b in _actions) {
+        b.enabled = enabled;
+        b.alpha = enabled ? 1.0 : 0.5;
+    }
+}
+
+// The panel path is <juego>/<categoria>/<ruta>; <ruta> is what was typed on
+// the page and goes inside the game container.
+- (NSString *)relativePathOf:(NSString *)serverPath
+{
+    NSArray<NSString *> *parts = serverPath.pathComponents;
+    if (parts.count <= 2) return nil;
+    return [NSString pathWithComponents:[parts subarrayWithRange:NSMakeRange(2, parts.count - 2)]];
+}
+
+- (NSString *)backupPathOf:(NSString *)serverPath
+{
+    NSString *docs = NSSearchPathForDirectoriesInDomains(NSDocumentDirectory, NSUserDomainMask, YES).firstObject;
+    return [[docs stringByAppendingPathComponent:@"CSWRestore"] stringByAppendingPathComponent:serverPath];
+}
+
+- (void)wq_applyFile:(NSDictionary *)it
+{
+    if (_busy) return;
+    NSString *serverPath = [it[@"path"] isKindOfClass:NSString.class] ? it[@"path"] : nil;
+    NSString *relPath = serverPath.length ? [self relativePathOf:serverPath] : nil;
+    if (!relPath.length) { _status.text = @"La ruta del archivo no es válida."; return; }
+    NSString *name = [it[@"name"] isKindOfClass:NSString.class] ? it[@"name"] : @"archivo";
+    NSString *bundleID = self.bundleID;
+    NSURL *url = [NSURL URLWithString:[NSString stringWithFormat:@"%@/uploads/%@", kWQCSWPanelBase,
+        [serverPath stringByAddingPercentEncodingWithAllowedCharacters:NSCharacterSet.URLPathAllowedCharacterSet]]];
+    if (!url) { _status.text = @"URL inválida."; return; }
+
+    _busy = YES;
+    [self wq_setActionsEnabled:NO];
+    _status.text = [NSString stringWithFormat:@"Aplicando %@…", name];
+
+    NSString *backupPath = [self backupPathOf:serverPath];
+    __weak typeof(self) weakSelf = self;
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+        NSError *err = nil;
+        NSData *data = wq_csw_fetch_data(url, &err);
+        if (!data) {
+            dispatch_async(dispatch_get_main_queue(), ^{
+                __strong typeof(weakSelf) self = weakSelf; if (!self) return;
+                self->_busy = NO; [self wq_setActionsEnabled:YES];
+                self->_status.text = @"No se pudo descargar el archivo. Revisa tu conexión.";
+            });
+            return;
+        }
+        NSString *container = wq_game_container_for_bundle(bundleID);
+        if (!container.length) {
+            dispatch_async(dispatch_get_main_queue(), ^{
+                __strong typeof(weakSelf) self = weakSelf; if (!self) return;
+                self->_busy = NO; [self wq_setActionsEnabled:YES];
+                self->_status.text = @"No se encontró la carpeta del juego. Comprueba que esté instalado.";
+            });
+            return;
+        }
+        NSFileManager *fm = NSFileManager.defaultManager;
+        NSString *target = [container stringByAppendingPathComponent:relPath];
+        // Keep the original once: re-applying must not back up the mod file.
+        if ([fm fileExistsAtPath:target] && ![fm fileExistsAtPath:backupPath]) {
+            [fm createDirectoryAtPath:backupPath.stringByDeletingLastPathComponent
+                withIntermediateDirectories:YES attributes:nil error:nil];
+            [fm copyItemAtPath:target toPath:backupPath error:nil];
+        }
+        [fm createDirectoryAtPath:target.stringByDeletingLastPathComponent
+            withIntermediateDirectories:YES attributes:nil error:nil];
+        BOOL written = [data writeToFile:target atomically:YES];
+        dispatch_async(dispatch_get_main_queue(), ^{
+            __strong typeof(weakSelf) self = weakSelf; if (!self) return;
+            self->_busy = NO; [self wq_setActionsEnabled:YES];
+            self->_status.text = written
+                ? @"Aplicado ✓  •  pulsa Original para restaurar el archivo original."
+                : @"No se pudo escribir en la carpeta del juego.";
+        });
+    });
+}
+
+- (void)wq_restoreFile:(NSDictionary *)it
+{
+    if (_busy) return;
+    NSString *serverPath = [it[@"path"] isKindOfClass:NSString.class] ? it[@"path"] : nil;
+    NSString *relPath = serverPath.length ? [self relativePathOf:serverPath] : nil;
+    if (!relPath.length) { _status.text = @"La ruta del archivo no es válida."; return; }
+    NSString *name = [it[@"name"] isKindOfClass:NSString.class] ? it[@"name"] : @"archivo";
+    NSString *bundleID = self.bundleID;
+    NSString *backupPath = [self backupPathOf:serverPath];
+
+    _busy = YES;
+    [self wq_setActionsEnabled:NO];
+    _status.text = [NSString stringWithFormat:@"Restaurando el original de %@…", name];
+
+    __weak typeof(self) weakSelf = self;
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+        NSFileManager *fm = NSFileManager.defaultManager;
+        if (![fm fileExistsAtPath:backupPath]) {
+            dispatch_async(dispatch_get_main_queue(), ^{
+                __strong typeof(weakSelf) self = weakSelf; if (!self) return;
+                self->_busy = NO; [self wq_setActionsEnabled:YES];
+                self->_status.text = @"Todavía no hay original guardado: primero pulsa Aplicar.";
+            });
+            return;
+        }
+        NSString *container = wq_game_container_for_bundle(bundleID);
+        if (!container.length) {
+            dispatch_async(dispatch_get_main_queue(), ^{
+                __strong typeof(weakSelf) self = weakSelf; if (!self) return;
+                self->_busy = NO; [self wq_setActionsEnabled:YES];
+                self->_status.text = @"No se encontró la carpeta del juego. Comprueba que esté instalado.";
+            });
+            return;
+        }
+        NSString *target = [container stringByAppendingPathComponent:relPath];
+        [fm createDirectoryAtPath:target.stringByDeletingLastPathComponent
+            withIntermediateDirectories:YES attributes:nil error:nil];
+        [fm removeItemAtPath:target error:nil];
+        BOOL restored = [fm copyItemAtPath:backupPath toPath:target error:nil];
+        dispatch_async(dispatch_get_main_queue(), ^{
+            __strong typeof(weakSelf) self = weakSelf; if (!self) return;
+            self->_busy = NO; [self wq_setActionsEnabled:YES];
+            self->_status.text = restored
+                ? @"Original restaurado ✓  •  el archivo volvió a la ruta de la página."
+                : @"No se pudo restaurar el original.";
+        });
+    });
+}
+
+@end
+
 // Branded CASAWA navigation shown after a successful CSW key validation.
 // This is a presentation/navigation layer; it does not patch or inject files into games.
 @interface WQCSWMenuViewController : UIViewController
@@ -13745,8 +14189,7 @@ static BOOL wq_ios_supported(void)
     self.navigationController.navigationBar.tintColor = UIColor.whiteColor;
     self.navigationController.navigationBar.barStyle = UIBarStyleBlack;
     self.navigationItem.title = @"CSW iOS";
-    self.navigationItem.rightBarButtonItem = [[UIBarButtonItem alloc] initWithTitle:@"Panel web"
-        style:UIBarButtonItemStylePlain target:self action:@selector(wq_openPanel)];
+    // No web panel button: the file screen shows what to apply.
 
     UIScrollView *scroll = [UIScrollView new];
     scroll.translatesAutoresizingMaskIntoConstraints = NO;
@@ -13802,11 +14245,6 @@ static BOOL wq_ios_supported(void)
         caption = _game.uppercaseString;
         titles = @[@"SIN ANTENA", @"CON ANTENA"];
         symbols = @[@"eye.slash.fill", @"eye.fill"];
-    } else if (_level >= 3) {
-        heading = _category.length ? _category : @"Contenido";
-        caption = _game.uppercaseString;
-        titles = @[@"Abrir panel web", @"Volver"];
-        symbols = @[@"globe", @"arrow.left"];
     }
 
     UILabel *title = [UILabel new];
@@ -13877,23 +14315,20 @@ static BOOL wq_ios_supported(void)
             [[WQCSWMenuViewController alloc] initWithLevel:1 game:game category:nil] animated:YES];
     } else if (_level == 1) {
         NSString *category = @[@"Aimbot", @"Hologramas", @"Otro"][index];
-        NSInteger nextLevel = index == 0 ? 2 : 3;
-        [self.navigationController pushViewController:
-            [[WQCSWMenuViewController alloc] initWithLevel:nextLevel game:_game category:category] animated:YES];
+        if (index == 0) {   // Aimbot keeps its SIN/CON ANTENA step
+            [self.navigationController pushViewController:
+                [[WQCSWMenuViewController alloc] initWithLevel:2 game:_game category:category] animated:YES];
+        } else {   // Hologramas / Otro: the file screen, never the web panel
+            [self.navigationController pushViewController:
+                [[WQCSWFileApplyViewController alloc] initWithGame:_game category:category] animated:YES];
+        }
     } else if (_level == 2) {
         NSString *mode = index == 0 ? @"SIN ANTENA" : @"CON ANTENA";
         [self.navigationController pushViewController:
-            [[WQCSWMenuViewController alloc] initWithLevel:3 game:_game category:mode] animated:YES];
-    } else if (index == 0) {
-        [self wq_openPanel];
+            [[WQCSWFileApplyViewController alloc] initWithGame:_game category:mode] animated:YES];
     } else {
         [self.navigationController popViewControllerAnimated:YES];
     }
-}
-- (void)wq_openPanel
-{
-    [UIApplication.sharedApplication openURL:[NSURL URLWithString:@"https://9gn8b76wff.apps.bot-hosting.cloud/"]
-        options:@{} completionHandler:nil];
 }
 @end
 
@@ -14132,29 +14567,7 @@ static BOOL wq_ios_supported(void)
     [continueButton.heightAnchor constraintEqualToConstant:53].active = YES;
     [cardStack setCustomSpacing:16 afterView:continueButton];
 
-    UIStackView *support = [UIStackView new];
-    support.axis = UILayoutConstraintAxisHorizontal;
-    support.spacing = 10;
-    support.distribution = UIStackViewDistributionFillEqually;
-    [cardStack addArrangedSubview:support];
-    NSUInteger supportIndex = 0;
-    for (NSArray<NSString *> *item in @[@[@"KEY DE PRUEBA", @"bubble.left.fill"], @[@"COMPRAR KEY", @"cart.fill"]]) {
-        UIButton *button = [UIButton buttonWithType:UIButtonTypeSystem];
-        UIButtonConfiguration *cfg = [UIButtonConfiguration grayButtonConfiguration];
-        cfg.title = item[0];
-        cfg.image = [UIImage systemImageNamed:item[1]];
-        cfg.imagePlacement = NSDirectionalRectEdgeTop;
-        cfg.imagePadding = 6;
-        cfg.cornerStyle = UIButtonConfigurationCornerStyleLarge;
-        cfg.baseBackgroundColor = [UIColor colorWithWhite:1 alpha:0.055];
-        cfg.baseForegroundColor = [UIColor colorWithWhite:1 alpha:0.78];
-        cfg.contentInsets = NSDirectionalEdgeInsetsMake(12, 6, 12, 6);
-        button.configuration = cfg;
-        [button addTarget:self action:(supportIndex == 1 ? @selector(wq_openKeyGenerator) : @selector(wq_supportComingSoon))
-         forControlEvents:UIControlEventTouchUpInside];
-        [support addArrangedSubview:button];
-        supportIndex++;
-    }
+    // No web buttons here: nothing inside the app opens the panel.
 
     UILabel *secure = [UILabel new];
     secure.text = @"🔒  Tu key se valida de forma segura con el servidor CSW.";
@@ -14289,12 +14702,6 @@ static BOOL wq_ios_supported(void)
         });
     }];
     [validationTask resume];
-}
-
-- (void)wq_openKeyGenerator
-{
-    [UIApplication.sharedApplication openURL:[NSURL URLWithString:@"https://9gn8b76wff.apps.bot-hosting.cloud/"]
-                                     options:@{} completionHandler:nil];
 }
 
 - (void)wq_supportComingSoon
