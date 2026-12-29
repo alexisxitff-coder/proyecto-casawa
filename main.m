@@ -13760,26 +13760,32 @@ static NSData *wq_csw_fetch_data(NSURL *url, NSError **error)
 // (keeping a backup of the original), and puts the original back afterwards.
 // The web panel is not reachable from here.
 @interface WQCSWFileApplyViewController : UIViewController
-- (instancetype)initWithGame:(NSString *)game category:(NSString *)category;
+- (instancetype)initWithGame:(NSString *)game category:(NSString *)category sub:(NSString *)sub;
 @end
 
 @implementation WQCSWFileApplyViewController {
     NSString *_game;
     NSString *_category;
+    NSString *_sub;   // sin_antena / con_antena (solo aimbots)
     NSArray<NSDictionary *> *_files;
     UIStackView *_content;
     UIStackView *_rows;
     UILabel *_status;
     NSMutableArray<UIButton *> *_actions;
+    NSMutableArray<UIActivityIndicatorView *> *_spinners;
+    NSInteger _busyIndex;   // -1: nada cargando
     BOOL _busy;
 }
 
-- (instancetype)initWithGame:(NSString *)game category:(NSString *)category
+- (instancetype)initWithGame:(NSString *)game category:(NSString *)category sub:(NSString *)sub
 {
     if ((self = [super init])) {
         _game = [game copy] ?: @"";
         _category = [category copy] ?: @"";
+        _sub = [sub copy] ?: @"";
         _actions = [NSMutableArray new];
+        _spinners = [NSMutableArray new];
+        _busyIndex = -1;
     }
     return self;
 }
@@ -13894,8 +13900,9 @@ static NSData *wq_csw_fetch_data(NSURL *url, NSError **error)
         _status.text = @"Esta categoría solo aplica a Free Fire o Free Fire MAX.";
         return;
     }
-    NSString *urlStr = [NSString stringWithFormat:@"%@/api/files?juego=%@&categoria=%@",
+    NSMutableString *urlStr = [NSMutableString stringWithFormat:@"%@/api/files?juego=%@&categoria=%@",
                         kWQCSWPanelBase, juego, self.serverCategory];
+    if (_sub.length) [urlStr appendFormat:@"&sub=%@", _sub];   // sin_antena / con_antena
     NSURL *url = [NSURL URLWithString:urlStr];
     if (!url) { _status.text = @"URL inválida."; return; }
     __weak typeof(self) weakSelf = self;
@@ -13923,16 +13930,19 @@ static NSData *wq_csw_fetch_data(NSURL *url, NSError **error)
         [_rows removeArrangedSubview:v];
         [v removeFromSuperview];
     }
+    [_actions removeAllObjects];
+    [_spinners removeAllObjects];
+    _busyIndex = -1;
     if (!_files.count) {
         _status.text = @"No hay archivos publicados para esta categoría.";
         return;
     }
     _status.text = _files.count == 1 ? @"1 archivo disponible" :
         [NSString stringWithFormat:@"%lu archivos disponibles", (unsigned long)_files.count];
-    for (NSUInteger i = 0; i < _files.count; i++) [_rows addArrangedSubview:[self wq_rowForFile:_files[i]]];
+    for (NSUInteger i = 0; i < _files.count; i++) [_rows addArrangedSubview:[self wq_rowForFile:_files[i] index:(NSInteger)i]];
 }
 
-- (UIView *)wq_rowForFile:(NSDictionary *)it
+- (UIView *)wq_rowForFile:(NSDictionary *)it index:(NSInteger)index
 {
     // Only the name set on the page: never the real file name or its path.
     NSString *name = [it[@"display_name"] isKindOfClass:NSString.class] && [it[@"display_name"] length]
@@ -13956,7 +13966,7 @@ static NSData *wq_csw_fetch_data(NSURL *url, NSError **error)
     applyCfg.contentInsets = NSDirectionalEdgeInsetsMake(12, 18, 12, 18);
     __weak typeof(self) weakSelf = self;
     UIButton *apply = [UIButton buttonWithConfiguration:applyCfg primaryAction:[UIAction actionWithHandler:^(__kindof UIAction *__unused action) {
-        [weakSelf wq_applyFile:it];
+        [weakSelf wq_applyFile:it index:index];
     }]];
 
     UIButtonConfiguration *restoreCfg = [UIButtonConfiguration filledButtonConfiguration];
@@ -13968,7 +13978,7 @@ static NSData *wq_csw_fetch_data(NSURL *url, NSError **error)
     restoreCfg.cornerStyle = UIButtonConfigurationCornerStyleCapsule;
     restoreCfg.contentInsets = NSDirectionalEdgeInsetsMake(12, 18, 12, 18);
     UIButton *restore = [UIButton buttonWithConfiguration:restoreCfg primaryAction:[UIAction actionWithHandler:^(__kindof UIAction *__unused action) {
-        [weakSelf wq_restoreFile:it];
+        [weakSelf wq_restoreFile:it index:index];
     }]];
     [_actions addObject:apply];
     [_actions addObject:restore];
@@ -13977,7 +13987,15 @@ static NSData *wq_csw_fetch_data(NSURL *url, NSError **error)
     buttons.axis = UILayoutConstraintAxisHorizontal;
     buttons.spacing = 12;
 
-    UIStackView *inner = [[UIStackView alloc] initWithArrangedSubviews:@[nameLabel, buttons]];
+    // Spinner shown only on the row being applied/restored.
+    UIActivityIndicatorView *spin = [[UIActivityIndicatorView alloc] initWithActivityIndicatorStyle:UIActivityIndicatorViewStyleMedium];
+    spin.color = UIColor.whiteColor;
+    spin.hidesWhenStopped = YES;
+    UIStackView *spinRow = [[UIStackView alloc] initWithArrangedSubviews:@[spin]];
+    spinRow.alignment = UIStackViewAlignmentCenter;
+    [_spinners addObject:spin];
+
+    UIStackView *inner = [[UIStackView alloc] initWithArrangedSubviews:@[nameLabel, buttons, spinRow]];
     inner.axis = UILayoutConstraintAxisVertical;
     inner.spacing = 8;
     inner.layoutMargins = UIEdgeInsetsMake(14, 14, 14, 14);
@@ -14007,6 +14025,31 @@ static NSData *wq_csw_fetch_data(NSURL *url, NSError **error)
     }
 }
 
+// Only the row being worked on shows its spinner and disables its buttons;
+// every other file stays idle so it never looks like they all load at once.
+- (void)wq_beginBusyAt:(NSInteger)index
+{
+    _busyIndex = index;
+    if (index >= 0 && index < (NSInteger)_spinners.count) [_spinners[index] startAnimating];
+    if (index >= 0 && 2 * index + 1 < (NSInteger)_actions.count) {
+        for (NSInteger k = 0; k < 2; k++) {
+            UIButton *b = _actions[2 * index + k];
+            b.enabled = NO;
+            b.alpha = 0.5;
+        }
+    }
+}
+
+- (void)wq_endBusy
+{
+    if (_busyIndex >= 0 && _busyIndex < (NSInteger)_spinners.count) [_spinners[_busyIndex] stopAnimating];
+    for (UIButton *b in _actions) {
+        b.enabled = YES;
+        b.alpha = 1.0;
+    }
+    _busyIndex = -1;
+}
+
 // The panel path is <juego>/<categoria>/<ruta>; <ruta> is what was typed on
 // the page and goes inside the game container.
 - (NSString *)relativePathOf:(NSString *)serverPath
@@ -14022,7 +14065,7 @@ static NSData *wq_csw_fetch_data(NSURL *url, NSError **error)
     return [[docs stringByAppendingPathComponent:@"CSWRestore"] stringByAppendingPathComponent:serverPath];
 }
 
-- (void)wq_applyFile:(NSDictionary *)it
+- (void)wq_applyFile:(NSDictionary *)it index:(NSInteger)index
 {
     if (_busy) return;
     NSString *serverPath = [it[@"path"] isKindOfClass:NSString.class] ? it[@"path"] : nil;
@@ -14037,8 +14080,8 @@ static NSData *wq_csw_fetch_data(NSURL *url, NSError **error)
     if (!url) { _status.text = @"URL inválida."; return; }
 
     _busy = YES;
-    [self wq_setActionsEnabled:NO];
-    _status.text = [NSString stringWithFormat:@"Aplicando %@…", name];
+    [self wq_beginBusyAt:index];
+    _status.text = [NSString stringWithFormat:@"Cargando «%@»… (solo este archivo)", name];
 
     NSString *backupPath = [self backupPathOf:serverPath];
     __weak typeof(self) weakSelf = self;
@@ -14048,7 +14091,7 @@ static NSData *wq_csw_fetch_data(NSURL *url, NSError **error)
         if (!data) {
             dispatch_async(dispatch_get_main_queue(), ^{
                 __strong typeof(weakSelf) self = weakSelf; if (!self) return;
-                self->_busy = NO; [self wq_setActionsEnabled:YES];
+                self->_busy = NO; [self wq_endBusy];
                 self->_status.text = @"No se pudo descargar el archivo. Revisa tu conexión.";
             });
             return;
@@ -14057,7 +14100,7 @@ static NSData *wq_csw_fetch_data(NSURL *url, NSError **error)
         if (!container.length) {
             dispatch_async(dispatch_get_main_queue(), ^{
                 __strong typeof(weakSelf) self = weakSelf; if (!self) return;
-                self->_busy = NO; [self wq_setActionsEnabled:YES];
+                self->_busy = NO; [self wq_endBusy];
                 self->_status.text = @"No se encontró la carpeta del juego. Comprueba que esté instalado.";
             });
             return;
@@ -14075,7 +14118,7 @@ static NSData *wq_csw_fetch_data(NSURL *url, NSError **error)
         BOOL written = [data writeToFile:target atomically:YES];
         dispatch_async(dispatch_get_main_queue(), ^{
             __strong typeof(weakSelf) self = weakSelf; if (!self) return;
-            self->_busy = NO; [self wq_setActionsEnabled:YES];
+            self->_busy = NO; [self wq_endBusy];
             self->_status.text = written
                 ? @"Aplicado ✓  •  pulsa Original para restaurar el archivo original."
                 : @"No se pudo escribir en la carpeta del juego.";
@@ -14083,7 +14126,7 @@ static NSData *wq_csw_fetch_data(NSURL *url, NSError **error)
     });
 }
 
-- (void)wq_restoreFile:(NSDictionary *)it
+- (void)wq_restoreFile:(NSDictionary *)it index:(NSInteger)index
 {
     if (_busy) return;
     NSString *serverPath = [it[@"path"] isKindOfClass:NSString.class] ? it[@"path"] : nil;
@@ -14096,8 +14139,8 @@ static NSData *wq_csw_fetch_data(NSURL *url, NSError **error)
     NSString *backupPath = [self backupPathOf:serverPath];
 
     _busy = YES;
-    [self wq_setActionsEnabled:NO];
-    _status.text = [NSString stringWithFormat:@"Restaurando el original de %@…", name];
+    [self wq_beginBusyAt:index];
+    _status.text = [NSString stringWithFormat:@"Restaurando «%@»… (solo este archivo)", name];
 
     __weak typeof(self) weakSelf = self;
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
@@ -14105,7 +14148,7 @@ static NSData *wq_csw_fetch_data(NSURL *url, NSError **error)
         if (![fm fileExistsAtPath:backupPath]) {
             dispatch_async(dispatch_get_main_queue(), ^{
                 __strong typeof(weakSelf) self = weakSelf; if (!self) return;
-                self->_busy = NO; [self wq_setActionsEnabled:YES];
+                self->_busy = NO; [self wq_endBusy];
                 self->_status.text = @"Todavía no hay original guardado: primero pulsa Aplicar.";
             });
             return;
@@ -14114,7 +14157,7 @@ static NSData *wq_csw_fetch_data(NSURL *url, NSError **error)
         if (!container.length) {
             dispatch_async(dispatch_get_main_queue(), ^{
                 __strong typeof(weakSelf) self = weakSelf; if (!self) return;
-                self->_busy = NO; [self wq_setActionsEnabled:YES];
+                self->_busy = NO; [self wq_endBusy];
                 self->_status.text = @"No se encontró la carpeta del juego. Comprueba que esté instalado.";
             });
             return;
@@ -14126,7 +14169,7 @@ static NSData *wq_csw_fetch_data(NSURL *url, NSError **error)
         BOOL restored = [fm copyItemAtPath:backupPath toPath:target error:nil];
         dispatch_async(dispatch_get_main_queue(), ^{
             __strong typeof(weakSelf) self = weakSelf; if (!self) return;
-            self->_busy = NO; [self wq_setActionsEnabled:YES];
+            self->_busy = NO; [self wq_endBusy];
             self->_status.text = restored
                 ? @"Original restaurado ✓  •  el archivo volvió a la ruta de la página."
                 : @"No se pudo restaurar el original.";
@@ -14307,12 +14350,13 @@ static NSData *wq_csw_fetch_data(NSURL *url, NSError **error)
                 [[WQCSWMenuViewController alloc] initWithLevel:2 game:_game category:category] animated:YES];
         } else {   // Hologramas / Otro: the file screen, never the web panel
             [self.navigationController pushViewController:
-                [[WQCSWFileApplyViewController alloc] initWithGame:_game category:category] animated:YES];
+                [[WQCSWFileApplyViewController alloc] initWithGame:_game category:category sub:nil] animated:YES];
         }
     } else if (_level == 2) {
         NSString *mode = index == 0 ? @"SIN ANTENA" : @"CON ANTENA";
+        NSString *sub = index == 0 ? @"sin_antena" : @"con_antena";
         [self.navigationController pushViewController:
-            [[WQCSWFileApplyViewController alloc] initWithGame:_game category:mode] animated:YES];
+            [[WQCSWFileApplyViewController alloc] initWithGame:_game category:mode sub:sub] animated:YES];
     } else {
         [self.navigationController popViewControllerAnimated:YES];
     }
