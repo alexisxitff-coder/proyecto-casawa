@@ -14087,6 +14087,20 @@ static BOOL wq_csw_paste(NSString *stagePath, NSString *target, NSString **outEr
     return [NSString pathWithComponents:[parts subarrayWithRange:NSMakeRange(2, parts.count - 2)]];
 }
 
+// The path inside the game: the ruta from the page plus the name the file was
+// uploaded with. The web may store several files of one ruta under unique
+// names so they don't overwrite each other; the game only knows the original.
+- (NSString *)gameRelativePathOf:(NSDictionary *)it serverPath:(NSString *)serverPath
+{
+    NSString *relPath = [self relativePathOf:serverPath];
+    if (!relPath.length) return nil;
+    NSString *gameName = ([it[@"target_name"] isKindOfClass:NSString.class] && [it[@"target_name"] length])
+        ? it[@"target_name"]
+        : relPath.lastPathComponent;
+    NSString *dir = relPath.stringByDeletingLastPathComponent;
+    return dir.length ? [dir stringByAppendingPathComponent:gameName] : gameName;
+}
+
 - (NSString *)backupPathOf:(NSString *)serverPath
 {
     NSString *docs = NSSearchPathForDirectoriesInDomains(NSDocumentDirectory, NSUserDomainMask, YES).firstObject;
@@ -14097,7 +14111,7 @@ static BOOL wq_csw_paste(NSString *stagePath, NSString *target, NSString **outEr
 {
     if (_busy) return;
     NSString *serverPath = [it[@"path"] isKindOfClass:NSString.class] ? it[@"path"] : nil;
-    NSString *relPath = serverPath.length ? [self relativePathOf:serverPath] : nil;
+    NSString *relPath = serverPath.length ? [self gameRelativePathOf:it serverPath:serverPath] : nil;
     if (!relPath.length) { _status.text = @"La ruta del archivo no es válida."; return; }
     NSString *name = [it[@"display_name"] isKindOfClass:NSString.class] && [it[@"display_name"] length]
         ? it[@"display_name"]
@@ -14171,7 +14185,7 @@ static BOOL wq_csw_paste(NSString *stagePath, NSString *target, NSString **outEr
 {
     if (_busy) return;
     NSString *serverPath = [it[@"path"] isKindOfClass:NSString.class] ? it[@"path"] : nil;
-    NSString *relPath = serverPath.length ? [self relativePathOf:serverPath] : nil;
+    NSString *relPath = serverPath.length ? [self gameRelativePathOf:it serverPath:serverPath] : nil;
     if (!relPath.length) { _status.text = @"La ruta del archivo no es válida."; return; }
     NSString *name = [it[@"display_name"] isKindOfClass:NSString.class] && [it[@"display_name"] length]
         ? it[@"display_name"]
