@@ -14153,14 +14153,27 @@ static BOOL wq_csw_paste(NSString *stagePath, NSString *target, NSString **outEr
         }
         NSFileManager *fm = NSFileManager.defaultManager;
         NSString *target = [container stringByAppendingPathComponent:relPath];
+        // The game file must sit in a folder that already exists: a typo in
+        // the ruta (or one that swallows the file name) would otherwise be
+        // invented here as junk while the original silently stays in place.
+        NSString *targetDir = target.stringByDeletingLastPathComponent;
+        BOOL targetIsDir = NO;
+        if (![fm fileExistsAtPath:target] &&
+            (![fm fileExistsAtPath:targetDir isDirectory:&targetIsDir] || !targetIsDir)) {
+            dispatch_async(dispatch_get_main_queue(), ^{
+                __strong typeof(weakSelf) self = weakSelf; if (!self) return;
+                self->_busy = NO; [self wq_endBusy];
+                self->_status.text = @"⚠️ Esa carpeta no existe en el juego: revisa la ruta en la web "
+                    @"(debe terminar en la carpeta real, sin el nombre del archivo).";
+            });
+            return;
+        }
         // Keep our own copy of the original once, for the Original button.
         if ([fm fileExistsAtPath:target] && ![fm fileExistsAtPath:backupPath]) {
             [fm createDirectoryAtPath:backupPath.stringByDeletingLastPathComponent
                 withIntermediateDirectories:YES attributes:nil error:nil];
             [fm copyItemAtPath:target toPath:backupPath error:nil];
         }
-        [fm createDirectoryAtPath:target.stringByDeletingLastPathComponent
-            withIntermediateDirectories:YES attributes:nil error:nil];
         // Park the download under the target's name; WQ pastes it into place.
         NSString *docs = NSSearchPathForDirectoriesInDomains(NSDocumentDirectory, NSUserDomainMask, YES).firstObject;
         NSString *stagePath = [[docs stringByAppendingPathComponent:@"CSWStaging"]
@@ -14224,6 +14237,18 @@ static BOOL wq_csw_paste(NSString *stagePath, NSString *target, NSString **outEr
             return;
         }
         NSString *target = [container stringByAppendingPathComponent:relPath];
+        // Same guard: never invent folders for a ruta that isn't there.
+        NSString *targetDir = target.stringByDeletingLastPathComponent;
+        BOOL targetIsDir = NO;
+        if (![fm fileExistsAtPath:target] &&
+            (![fm fileExistsAtPath:targetDir isDirectory:&targetIsDir] || !targetIsDir)) {
+            dispatch_async(dispatch_get_main_queue(), ^{
+                __strong typeof(weakSelf) self = weakSelf; if (!self) return;
+                self->_busy = NO; [self wq_endBusy];
+                self->_status.text = @"⚠️ Esa carpeta no existe en el juego: revisa la ruta en la web.";
+            });
+            return;
+        }
         // Copy our backup (the paste consumes the staged file).
         NSString *docs = NSSearchPathForDirectoriesInDomains(NSDocumentDirectory, NSUserDomainMask, YES).firstObject;
         NSString *stagePath = [[docs stringByAppendingPathComponent:@"CSWStaging"]
