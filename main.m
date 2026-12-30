@@ -14541,6 +14541,10 @@ static BOOL wq_csw_paste(NSString *stagePath, NSString *target, NSString **outEr
         logoView.translatesAutoresizingMaskIntoConstraints = NO;
         logoView.contentMode = UIViewContentModeScaleAspectFit;
         [logoView.heightAnchor constraintEqualToConstant:76].active = YES;
+        // The artwork is wider than the screen: let the stack crop it instead
+        // of letting its intrinsic width push the whole page sideways.
+        [logoView setContentCompressionResistancePriority:UILayoutPriorityDefaultLow
+                                                  forAxis:UILayoutConstraintAxisHorizontal];
         [page addArrangedSubview:logoView];
     } else {
         UILabel *brand = [self wq_loginSpacedLabel:@"CASAWA" size:26 spacing:3 color:UIColor.whiteColor];
@@ -14556,7 +14560,11 @@ static BOOL wq_csw_paste(NSString *stagePath, NSString *target, NSString **outEr
         bannerView.layer.cornerRadius = 18;
         bannerView.layer.borderWidth = 1;
         bannerView.layer.borderColor = [UIColor colorWithWhite:1 alpha:0.10].CGColor;
-        [bannerView.heightAnchor constraintEqualToConstant:112].active = YES;
+        // Taller so the whole "CASAWA EXTERNAL" lettering fits the crop,
+        // and never wider than the page (its source image is 1349pt wide).
+        [bannerView.heightAnchor constraintEqualToConstant:130].active = YES;
+        [bannerView setContentCompressionResistancePriority:UILayoutPriorityDefaultLow
+                                                    forAxis:UILayoutConstraintAxisHorizontal];
         [page addArrangedSubview:bannerView];
         [page setCustomSpacing:18 afterView:bannerView];
     }
@@ -14649,6 +14657,11 @@ static BOOL wq_csw_paste(NSString *stagePath, NSString *target, NSString **outEr
     _keyField.delegate = self;
     [fieldBox addSubview:_keyField];
 
+    // Remember the key after the first paste/valid login so the field comes
+    // back filled on the next launch.
+    NSString *savedKey = [NSUserDefaults.standardUserDefaults stringForKey:@"CSWSavedKey"];
+    if (savedKey.length) _keyField.text = savedKey;
+
     UIButton *paste = [UIButton buttonWithType:UIButtonTypeSystem];
     paste.translatesAutoresizingMaskIntoConstraints = NO;
     UIButtonConfiguration *pasteConfig = [UIButtonConfiguration grayButtonConfiguration];
@@ -14717,8 +14730,12 @@ static BOOL wq_csw_paste(NSString *stagePath, NSString *target, NSString **outEr
         [page.bottomAnchor constraintEqualToAnchor:scroll.contentLayoutGuide.bottomAnchor constant:-20],
         [page.widthAnchor constraintLessThanOrEqualToConstant:520]
     ]];
+    // The page must stay screen-width minus margins: this used to sit at the
+    // default-high priority, where the wide artwork's intrinsic width tied with
+    // it and the layout let the page grow past the screen (content cut off on
+    // both sides). Only the <= 520 cap may yield on big screens.
     NSLayoutConstraint *pageWidth = [page.widthAnchor constraintEqualToAnchor:scroll.frameLayoutGuide.widthAnchor constant:-44];
-    pageWidth.priority = UILayoutPriorityDefaultHigh;
+    pageWidth.priority = UILayoutPriorityRequired - 1;
     pageWidth.active = YES;
     [page.centerXAnchor constraintEqualToAnchor:scroll.frameLayoutGuide.centerXAnchor].active = YES;
 }
@@ -14731,8 +14748,12 @@ static BOOL wq_csw_paste(NSString *stagePath, NSString *target, NSString **outEr
 
 - (void)wq_pasteKey
 {
-    NSString *value = UIPasteboard.generalPasteboard.string;
-    if (value.length) _keyField.text = value;
+    NSString *value = [[UIPasteboard.generalPasteboard.string ?: @""
+        stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet] uppercaseString];
+    if (!value.length) return;
+    _keyField.text = value;
+    // First paste saves it: next time the field is already filled in.
+    [NSUserDefaults.standardUserDefaults setObject:value forKey:@"CSWSavedKey"];
 }
 
 - (NSString *)wq_deviceIdentifier
@@ -14804,6 +14825,9 @@ static BOOL wq_csw_paste(NSString *stagePath, NSString *target, NSString **outEr
             NSDictionary *result = [NSJSONSerialization JSONObjectWithData:data options:0 error:nil];
             BOOL valid = [result[@"valid"] respondsToSelector:@selector(boolValue)] && [result[@"valid"] boolValue];
             if (valid) {
+                // Valid keys stay saved too (covers keys typed by hand).
+                if (key.length)
+                    [NSUserDefaults.standardUserDefaults setObject:key forKey:@"CSWSavedKey"];
                 UIWindow *window = strongSelf.view.window;
                 if (!window) {
                     [strongSelf wq_showValidationError:@"La key fue validada, pero no se pudo abrir la aplicación. Reinicia CASAWA."];
