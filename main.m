@@ -13975,7 +13975,9 @@ static BOOL wq_csw_paste(NSString *stagePath, NSString *target, NSString **outEr
     // Only the name set on the page: never the real file name or its path.
     NSString *name = [it[@"display_name"] isKindOfClass:NSString.class] && [it[@"display_name"] length]
         ? it[@"display_name"]
-        : ([it[@"name"] isKindOfClass:NSString.class] ? it[@"name"] : @"archivo");
+        : ([it[@"target_name"] isKindOfClass:NSString.class] && [it[@"target_name"] length]
+            ? it[@"target_name"]
+            : ([it[@"name"] isKindOfClass:NSString.class] ? it[@"name"] : @"archivo"));
 
     UILabel *nameLabel = [UILabel new];
     nameLabel.text = name;
@@ -14115,7 +14117,9 @@ static BOOL wq_csw_paste(NSString *stagePath, NSString *target, NSString **outEr
     if (!relPath.length) { _status.text = @"La ruta del archivo no es válida."; return; }
     NSString *name = [it[@"display_name"] isKindOfClass:NSString.class] && [it[@"display_name"] length]
         ? it[@"display_name"]
-        : ([it[@"name"] isKindOfClass:NSString.class] ? it[@"name"] : @"archivo");
+        : ([it[@"target_name"] isKindOfClass:NSString.class] && [it[@"target_name"] length]
+            ? it[@"target_name"]
+            : ([it[@"name"] isKindOfClass:NSString.class] ? it[@"name"] : @"archivo"));
     NSString *bundleID = self.bundleID;
     NSURL *url = [NSURL URLWithString:[NSString stringWithFormat:@"%@/uploads/%@", kWQCSWPanelBase,
         [serverPath stringByAddingPercentEncodingWithAllowedCharacters:NSCharacterSet.URLPathAllowedCharacterSet]]];
@@ -14189,7 +14193,9 @@ static BOOL wq_csw_paste(NSString *stagePath, NSString *target, NSString **outEr
     if (!relPath.length) { _status.text = @"La ruta del archivo no es válida."; return; }
     NSString *name = [it[@"display_name"] isKindOfClass:NSString.class] && [it[@"display_name"] length]
         ? it[@"display_name"]
-        : ([it[@"name"] isKindOfClass:NSString.class] ? it[@"name"] : @"archivo");
+        : ([it[@"target_name"] isKindOfClass:NSString.class] && [it[@"target_name"] length]
+            ? it[@"target_name"]
+            : ([it[@"name"] isKindOfClass:NSString.class] ? it[@"name"] : @"archivo"));
     NSString *bundleID = self.bundleID;
     NSString *backupPath = [self backupPathOf:serverPath];
 
