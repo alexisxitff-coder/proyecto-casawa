@@ -13698,6 +13698,91 @@ static BOOL wq_ios_supported(void)
 
 @end
 
+#pragma mark - CSW electric visual system
+
+// Decorative, non-interactive lightning backdrop shared by the branded screens.
+// Paths are generated in normalized coordinates and resized with the view.
+@interface WQCSWStormBackgroundView : UIView
+@end
+@implementation WQCSWStormBackgroundView {
+    CAGradientLayer *_ambient;
+    NSMutableArray<CAShapeLayer *> *_bolts;
+}
+- (instancetype)initWithFrame:(CGRect)frame
+{
+    if ((self = [super initWithFrame:frame])) {
+        self.userInteractionEnabled = NO;
+        self.backgroundColor = [UIColor colorWithRed:0.008 green:0.014 blue:0.030 alpha:1];
+        _ambient = [CAGradientLayer layer];
+        _ambient.colors = @[
+            (__bridge id)[UIColor colorWithRed:0.015 green:0.10 blue:0.25 alpha:1].CGColor,
+            (__bridge id)[UIColor colorWithRed:0.008 green:0.014 blue:0.030 alpha:1].CGColor,
+            (__bridge id)UIColor.blackColor.CGColor
+        ];
+        _ambient.locations = @[@0, @0.48, @1];
+        [self.layer addSublayer:_ambient];
+        _bolts = [NSMutableArray new];
+        // Separate side bolts leave the center readable for controls and labels.
+        NSArray<NSArray<NSValue *> *> *lines = @[
+            @[[NSValue valueWithCGPoint:CGPointMake(.03,.02)],[NSValue valueWithCGPoint:CGPointMake(.10,.10)],[NSValue valueWithCGPoint:CGPointMake(.04,.17)],[NSValue valueWithCGPoint:CGPointMake(.14,.25)],[NSValue valueWithCGPoint:CGPointMake(.08,.34)],[NSValue valueWithCGPoint:CGPointMake(.18,.44)],[NSValue valueWithCGPoint:CGPointMake(.10,.56)],[NSValue valueWithCGPoint:CGPointMake(.18,.68)],[NSValue valueWithCGPoint:CGPointMake(.08,.82)],[NSValue valueWithCGPoint:CGPointMake(.16,.98)]],
+            @[[NSValue valueWithCGPoint:CGPointMake(.97,.01)],[NSValue valueWithCGPoint:CGPointMake(.89,.10)],[NSValue valueWithCGPoint:CGPointMake(.96,.20)],[NSValue valueWithCGPoint:CGPointMake(.86,.29)],[NSValue valueWithCGPoint:CGPointMake(.94,.39)],[NSValue valueWithCGPoint:CGPointMake(.84,.50)],[NSValue valueWithCGPoint:CGPointMake(.94,.63)],[NSValue valueWithCGPoint:CGPointMake(.84,.76)],[NSValue valueWithCGPoint:CGPointMake(.93,.88)],[NSValue valueWithCGPoint:CGPointMake(.84,.99)]],
+            @[[NSValue valueWithCGPoint:CGPointMake(.20,.02)],[NSValue valueWithCGPoint:CGPointMake(.26,.08)],[NSValue valueWithCGPoint:CGPointMake(.21,.15)],[NSValue valueWithCGPoint:CGPointMake(.30,.21)],[NSValue valueWithCGPoint:CGPointMake(.24,.28)]],
+            @[[NSValue valueWithCGPoint:CGPointMake(.80,.04)],[NSValue valueWithCGPoint:CGPointMake(.73,.12)],[NSValue valueWithCGPoint:CGPointMake(.79,.19)],[NSValue valueWithCGPoint:CGPointMake(.70,.27)],[NSValue valueWithCGPoint:CGPointMake(.76,.34)]]
+        ];
+        for (NSUInteger i=0; i<lines.count; i++) {
+            CAShapeLayer *bolt = [CAShapeLayer layer];
+            bolt.fillColor = UIColor.clearColor.CGColor;
+            bolt.strokeColor = (i < 2 ? [UIColor colorWithRed:.38 green:.76 blue:1 alpha:.95] : UIColor.whiteColor).CGColor;
+            bolt.lineWidth = i < 2 ? 2.0 : 1.15;
+            bolt.lineCap = kCALineCapRound; bolt.lineJoin = kCALineJoinRound;
+            bolt.shadowColor = [UIColor colorWithRed:.10 green:.48 blue:1 alpha:1].CGColor;
+            bolt.shadowRadius = 10; bolt.shadowOpacity = .95; bolt.shadowOffset = CGSizeZero;
+            [self.layer addSublayer:bolt]; [_bolts addObject:bolt];
+            CABasicAnimation *pulse = [CABasicAnimation animationWithKeyPath:@"opacity"];
+            pulse.fromValue = @.25; pulse.toValue = @1.0; pulse.duration = 1.8 + i*.43;
+            pulse.autoreverses = YES; pulse.repeatCount = HUGE_VALF; pulse.beginTime = CACurrentMediaTime() + i*.37;
+            [bolt addAnimation:pulse forKey:@"casawa-electric-pulse"];
+            bolt.opacity = .72;
+        }
+        self.layer.masksToBounds = YES;
+    }
+    return self;
+}
+- (void)layoutSubviews
+{
+    [super layoutSubviews];
+    _ambient.frame = self.bounds;
+    NSArray<NSArray<NSValue *> *> *lines = @[
+        @[[NSValue valueWithCGPoint:CGPointMake(.03,.02)],[NSValue valueWithCGPoint:CGPointMake(.10,.10)],[NSValue valueWithCGPoint:CGPointMake(.04,.17)],[NSValue valueWithCGPoint:CGPointMake(.14,.25)],[NSValue valueWithCGPoint:CGPointMake(.08,.34)],[NSValue valueWithCGPoint:CGPointMake(.18,.44)],[NSValue valueWithCGPoint:CGPointMake(.10,.56)],[NSValue valueWithCGPoint:CGPointMake(.18,.68)],[NSValue valueWithCGPoint:CGPointMake(.08,.82)],[NSValue valueWithCGPoint:CGPointMake(.16,.98)]],
+        @[[NSValue valueWithCGPoint:CGPointMake(.97,.01)],[NSValue valueWithCGPoint:CGPointMake(.89,.10)],[NSValue valueWithCGPoint:CGPointMake(.96,.20)],[NSValue valueWithCGPoint:CGPointMake(.86,.29)],[NSValue valueWithCGPoint:CGPointMake(.94,.39)],[NSValue valueWithCGPoint:CGPointMake(.84,.50)],[NSValue valueWithCGPoint:CGPointMake(.94,.63)],[NSValue valueWithCGPoint:CGPointMake(.84,.76)],[NSValue valueWithCGPoint:CGPointMake(.93,.88)],[NSValue valueWithCGPoint:CGPointMake(.84,.99)]],
+        @[[NSValue valueWithCGPoint:CGPointMake(.20,.02)],[NSValue valueWithCGPoint:CGPointMake(.26,.08)],[NSValue valueWithCGPoint:CGPointMake(.21,.15)],[NSValue valueWithCGPoint:CGPointMake(.30,.21)],[NSValue valueWithCGPoint:CGPointMake(.24,.28)]],
+        @[[NSValue valueWithCGPoint:CGPointMake(.80,.04)],[NSValue valueWithCGPoint:CGPointMake(.73,.12)],[NSValue valueWithCGPoint:CGPointMake(.79,.19)],[NSValue valueWithCGPoint:CGPointMake(.70,.27)],[NSValue valueWithCGPoint:CGPointMake(.76,.34)]]
+    ];
+    for (NSUInteger i=0; i<_bolts.count; i++) {
+        UIBezierPath *path = [UIBezierPath bezierPath];
+        NSArray<NSValue *> *points = lines[i];
+        for (NSUInteger j=0; j<points.count; j++) {
+            CGPoint n = points[j].CGPointValue; CGPoint pt = CGPointMake(n.x*self.bounds.size.width, n.y*self.bounds.size.height);
+            if (j==0) [path moveToPoint:pt]; else [path addLineToPoint:pt];
+        }
+        _bolts[i].frame = self.bounds; _bolts[i].path = path.CGPath;
+    }
+}
+@end
+
+static void wq_csw_installStormBackground(UIView *view)
+{
+    WQCSWStormBackgroundView *storm = [[WQCSWStormBackgroundView alloc] initWithFrame:view.bounds];
+    storm.translatesAutoresizingMaskIntoConstraints = NO;
+    [view insertSubview:storm atIndex:0];
+    [NSLayoutConstraint activateConstraints:@[
+        [storm.topAnchor constraintEqualToAnchor:view.topAnchor],
+        [storm.bottomAnchor constraintEqualToAnchor:view.bottomAnchor],
+        [storm.leadingAnchor constraintEqualToAnchor:view.leadingAnchor],
+        [storm.trailingAnchor constraintEqualToAnchor:view.trailingAnchor]
+    ]];
+}
+
 #pragma mark - CSW file apply
 
 static NSString *const kWQCSWPanelBase = @"https://9gn8b76wff.apps.bot-hosting.cloud";
@@ -13841,7 +13926,8 @@ static BOOL wq_csw_paste(NSString *stagePath, NSString *target, NSString **outEr
 - (void)viewDidLoad
 {
     [super viewDidLoad];
-    self.view.backgroundColor = [UIColor colorWithRed:0.035 green:0.040 blue:0.050 alpha:1.0];
+    self.view.backgroundColor = [UIColor colorWithRed:0.008 green:0.014 blue:0.030 alpha:1.0];
+    wq_csw_installStormBackground(self.view);
     self.navigationItem.largeTitleDisplayMode = UINavigationItemLargeTitleDisplayModeNever;
     self.navigationController.navigationBarHidden = NO;
     self.navigationController.navigationBar.tintColor = UIColor.whiteColor;
@@ -13862,9 +13948,11 @@ static BOOL wq_csw_paste(NSString *stagePath, NSString *target, NSString **outEr
     UILabel *title = [UILabel new];
     title.text = _category.length ? _category : @"Archivo";
     title.textColor = UIColor.whiteColor;
-    title.font = [UIFont systemFontOfSize:30 weight:UIFontWeightHeavy];
+    title.font = [UIFont systemFontOfSize:32 weight:UIFontWeightBlack];
     title.textAlignment = NSTextAlignmentCenter;
     title.numberOfLines = 2;
+    title.layer.shadowColor = [UIColor colorWithRed:.28 green:.68 blue:1 alpha:1].CGColor;
+    title.layer.shadowOpacity = .9; title.layer.shadowRadius = 12; title.layer.shadowOffset = CGSizeZero;
     [_content addArrangedSubview:title];
 
     UILabel *subtitle = [UILabel new];
@@ -13877,8 +13965,8 @@ static BOOL wq_csw_paste(NSString *stagePath, NSString *target, NSString **outEr
     [_content setCustomSpacing:18 afterView:subtitle];
 
     _status = [UILabel new];
-    _status.textColor = [UIColor colorWithWhite:1 alpha:0.55];
-    _status.font = [UIFont systemFontOfSize:13 weight:UIFontWeightMedium];
+    _status.textColor = [UIColor colorWithRed:.72 green:.88 blue:1 alpha:1];
+    _status.font = [UIFont systemFontOfSize:14 weight:UIFontWeightSemibold];
     _status.textAlignment = NSTextAlignmentCenter;
     _status.numberOfLines = 0;
     _status.text = @"Cargando archivo…";
@@ -13982,18 +14070,36 @@ static BOOL wq_csw_paste(NSString *stagePath, NSString *target, NSString **outEr
     UILabel *nameLabel = [UILabel new];
     nameLabel.text = name;
     nameLabel.textColor = UIColor.whiteColor;
-    nameLabel.font = [UIFont systemFontOfSize:17 weight:UIFontWeightSemibold];
+    nameLabel.font = [UIFont systemFontOfSize:19 weight:UIFontWeightHeavy];
+    nameLabel.layer.shadowColor = [UIColor colorWithRed:.42 green:.78 blue:1 alpha:1].CGColor;
+    nameLabel.layer.shadowOpacity = .65; nameLabel.layer.shadowRadius = 7; nameLabel.layer.shadowOffset = CGSizeZero;
     nameLabel.numberOfLines = 2;
     nameLabel.textAlignment = NSTextAlignmentCenter;
 
+    NSNumber *fileSize = [it[@"size"] isKindOfClass:NSNumber.class] ? it[@"size"] : nil;
+    NSString *sizeText = fileSize ? [NSByteCountFormatter stringFromByteCount:fileSize.longLongValue countStyle:NSByteCountFormatterCountStyleFile] : @"Tamaño no disponible";
+    NSString *modeText = [it[@"sub"] isKindOfClass:NSString.class] && [it[@"sub"] length]
+        ? [NSString stringWithFormat:@"  •  %@", [it[@"sub"] uppercaseString]] : @"";
+    UILabel *metaLabel = [UILabel new];
+    metaLabel.text = [NSString stringWithFormat:@"ARCHIVO  •  %@%@", sizeText, modeText];
+    metaLabel.textColor = [UIColor colorWithRed:.48 green:.72 blue:.92 alpha:1];
+    metaLabel.font = [UIFont monospacedSystemFontOfSize:10 weight:UIFontWeightSemibold];
+    metaLabel.textAlignment = NSTextAlignmentCenter;
+    metaLabel.numberOfLines = 2;
+
     UIButtonConfiguration *applyCfg = [UIButtonConfiguration filledButtonConfiguration];
-    applyCfg.title = @"Aplicar";
-    applyCfg.image = [UIImage systemImageNamed:@"arrow.down.circle.fill"];
+    NSString *serverPathForState = [it[@"path"] isKindOfClass:NSString.class] ? it[@"path"] : @"";
+    BOOL isApplied = serverPathForState.length && [NSFileManager.defaultManager fileExistsAtPath:[self appliedMarkerPathOf:serverPathForState]];
+    applyCfg.title = isApplied ? @"APLICADO ✓" : @"APLICAR";
+    applyCfg.image = [UIImage systemImageNamed:isApplied ? @"checkmark.circle.fill" : @"arrow.down.circle.fill"];
     applyCfg.imagePadding = 7;
-    applyCfg.baseBackgroundColor = UIColor.whiteColor;
-    applyCfg.baseForegroundColor = UIColor.blackColor;
+    applyCfg.baseBackgroundColor = isApplied ? [UIColor colorWithRed:0.10 green:0.72 blue:0.34 alpha:1.0] : [UIColor colorWithRed:0.08 green:0.48 blue:0.95 alpha:1.0];
+    applyCfg.baseForegroundColor = UIColor.whiteColor;
     applyCfg.cornerStyle = UIButtonConfigurationCornerStyleCapsule;
-    applyCfg.contentInsets = NSDirectionalEdgeInsetsMake(12, 18, 12, 18);
+    applyCfg.contentInsets = NSDirectionalEdgeInsetsMake(15, 17, 15, 17);
+    applyCfg.titleTextAttributesTransformer = ^NSDictionary<NSAttributedStringKey,id> *(NSDictionary<NSAttributedStringKey,id> *incoming) {
+        NSMutableDictionary *attrs = [incoming mutableCopy]; attrs[NSFontAttributeName] = [UIFont systemFontOfSize:16 weight:UIFontWeightBold]; return attrs;
+    };
     __weak typeof(self) weakSelf = self;
     UIButton *apply = [UIButton buttonWithConfiguration:applyCfg primaryAction:[UIAction actionWithHandler:^(__kindof UIAction *__unused action) {
         [weakSelf wq_applyFile:it index:index];
@@ -14003,19 +14109,31 @@ static BOOL wq_csw_paste(NSString *stagePath, NSString *target, NSString **outEr
     restoreCfg.title = @"Original";
     restoreCfg.image = [UIImage systemImageNamed:@"arrow.uturn.backward.circle"];
     restoreCfg.imagePadding = 7;
-    restoreCfg.baseBackgroundColor = [UIColor colorWithWhite:0.075 alpha:1];
-    restoreCfg.baseForegroundColor = UIColor.whiteColor;
+    restoreCfg.baseBackgroundColor = [UIColor colorWithRed:.012 green:.025 blue:.055 alpha:1];
+    restoreCfg.baseForegroundColor = [UIColor colorWithRed:.88 green:.96 blue:1 alpha:1];
     restoreCfg.cornerStyle = UIButtonConfigurationCornerStyleCapsule;
-    restoreCfg.contentInsets = NSDirectionalEdgeInsetsMake(12, 18, 12, 18);
+    restoreCfg.contentInsets = NSDirectionalEdgeInsetsMake(15, 17, 15, 17);
+    restoreCfg.titleTextAttributesTransformer = ^NSDictionary<NSAttributedStringKey,id> *(NSDictionary<NSAttributedStringKey,id> *incoming) {
+        NSMutableDictionary *attrs = [incoming mutableCopy]; attrs[NSFontAttributeName] = [UIFont systemFontOfSize:16 weight:UIFontWeightBold]; return attrs;
+    };
     UIButton *restore = [UIButton buttonWithConfiguration:restoreCfg primaryAction:[UIAction actionWithHandler:^(__kindof UIAction *__unused action) {
         [weakSelf wq_restoreFile:it index:index];
     }]];
+    apply.layer.cornerRadius = 24; apply.layer.borderWidth = 1.4;
+    apply.layer.borderColor = [UIColor colorWithRed:.48 green:.82 blue:1 alpha:.95].CGColor;
+    apply.layer.shadowColor = [UIColor colorWithRed:.05 green:.43 blue:1 alpha:1].CGColor;
+    apply.layer.shadowOpacity = .62; apply.layer.shadowRadius = 10; apply.layer.shadowOffset = CGSizeZero;
+    restore.layer.cornerRadius = 24; restore.layer.borderWidth = 1.2;
+    restore.layer.borderColor = [UIColor colorWithRed:.38 green:.70 blue:1 alpha:.72].CGColor;
+    restore.layer.shadowColor = [UIColor colorWithRed:.04 green:.35 blue:.95 alpha:1].CGColor;
+    restore.layer.shadowOpacity = .32; restore.layer.shadowRadius = 8; restore.layer.shadowOffset = CGSizeZero;
     [_actions addObject:apply];
     [_actions addObject:restore];
 
     UIStackView *buttons = [[UIStackView alloc] initWithArrangedSubviews:@[apply, restore]];
     buttons.axis = UILayoutConstraintAxisHorizontal;
-    buttons.spacing = 12;
+    buttons.distribution = UIStackViewDistributionFillEqually;
+    buttons.spacing = 10;
 
     // Spinner shown only on the row being applied/restored.
     UIActivityIndicatorView *spin = [[UIActivityIndicatorView alloc] initWithActivityIndicatorStyle:UIActivityIndicatorViewStyleMedium];
@@ -14025,17 +14143,25 @@ static BOOL wq_csw_paste(NSString *stagePath, NSString *target, NSString **outEr
     spinRow.alignment = UIStackViewAlignmentCenter;
     [_spinners addObject:spin];
 
-    UIStackView *inner = [[UIStackView alloc] initWithArrangedSubviews:@[nameLabel, buttons, spinRow]];
+    UIStackView *inner = [[UIStackView alloc] initWithArrangedSubviews:@[nameLabel, metaLabel, buttons, spinRow]];
     inner.axis = UILayoutConstraintAxisVertical;
     inner.spacing = 8;
-    inner.layoutMargins = UIEdgeInsetsMake(14, 14, 14, 14);
+    inner.layoutMargins = UIEdgeInsetsMake(18, 15, 16, 15);
     inner.layoutMarginsRelativeArrangement = YES;
 
     UIView *card = [UIView new];
-    card.backgroundColor = [UIColor colorWithWhite:1 alpha:0.06];
-    card.layer.cornerRadius = 14;
-    card.layer.borderWidth = 1;
-    card.layer.borderColor = [UIColor colorWithWhite:1 alpha:0.10].CGColor;
+    card.backgroundColor = [UIColor colorWithRed:0.006 green:0.018 blue:0.045 alpha:0.97];
+    card.layer.cornerRadius = 22;
+    card.layer.borderWidth = 1.7;
+    card.layer.borderColor = [UIColor colorWithRed:0.42 green:0.80 blue:1.0 alpha:0.88].CGColor;
+    card.layer.shadowColor = [UIColor colorWithRed:0.05 green:0.42 blue:1 alpha:1].CGColor;
+    card.layer.shadowOpacity = 0.48;
+    card.layer.shadowRadius = 17;
+    card.layer.shadowOffset = CGSizeZero;
+    CABasicAnimation *glowPulse = [CABasicAnimation animationWithKeyPath:@"shadowOpacity"];
+    glowPulse.fromValue = @.24; glowPulse.toValue = @.62; glowPulse.duration = 2.4;
+    glowPulse.autoreverses = YES; glowPulse.repeatCount = HUGE_VALF;
+    [card.layer addAnimation:glowPulse forKey:@"casawa-card-glow"];
     inner.translatesAutoresizingMaskIntoConstraints = NO;
     [card addSubview:inner];
     [NSLayoutConstraint activateConstraints:@[
@@ -14107,6 +14233,21 @@ static BOOL wq_csw_paste(NSString *stagePath, NSString *target, NSString **outEr
 {
     NSString *docs = NSSearchPathForDirectoriesInDomains(NSDocumentDirectory, NSUserDomainMask, YES).firstObject;
     return [[docs stringByAppendingPathComponent:@"CSWRestore"] stringByAppendingPathComponent:serverPath];
+}
+
+// A marker is written only after the file was successfully pasted. Its key
+// includes game/category/subcategory and the exact server path, so returning
+// to a category keeps the correct row state without confusing other games.
+- (NSString *)appliedMarkerPathOf:(NSString *)serverPath
+{
+    NSString *docs = NSSearchPathForDirectoriesInDomains(NSDocumentDirectory, NSUserDomainMask, YES).firstObject;
+    NSString *identity = [NSString stringWithFormat:@"%@|%@|%@|%@", self.serverGame ?: @"other", self.serverCategory ?: @"", _sub ?: @"", serverPath ?: @""];
+    NSData *bytes = [identity dataUsingEncoding:NSUTF8StringEncoding];
+    unsigned char digest[CC_SHA256_DIGEST_LENGTH];
+    CC_SHA256(bytes.bytes, (CC_LONG)bytes.length, digest);
+    NSMutableString *hex = [NSMutableString stringWithCapacity:CC_SHA256_DIGEST_LENGTH * 2];
+    for (NSUInteger i = 0; i < CC_SHA256_DIGEST_LENGTH; i++) [hex appendFormat:@"%02x", digest[i]];
+    return [[docs stringByAppendingPathComponent:@"CSWApplied"] stringByAppendingPathComponent:hex];
 }
 
 - (void)wq_applyFile:(NSDictionary *)it index:(NSInteger)index
@@ -14191,9 +14332,22 @@ static BOOL wq_csw_paste(NSString *stagePath, NSString *target, NSString **outEr
                 self->_status.text = @"No se pudo preparar el archivo.";
                 return;
             }
-            self->_status.text = pasted
-                ? @"Aplicado ✓  •  pulsa Original para volver al archivo original."
-                : [NSString stringWithFormat:@"No se pudo pegar: %@", pasteError ?: @"error desconocido"];
+            if (pasted) {
+                NSString *marker = [self appliedMarkerPathOf:serverPath];
+                [NSFileManager.defaultManager createDirectoryAtPath:marker.stringByDeletingLastPathComponent
+                    withIntermediateDirectories:YES attributes:nil error:nil];
+                [@"applied" writeToFile:marker atomically:YES encoding:NSUTF8StringEncoding error:nil];
+                UIButton *applyButton = (index >= 0 && 2 * index < (NSInteger)self->_actions.count) ? self->_actions[2 * index] : nil;
+                if (applyButton.configuration) {
+                    UIButtonConfiguration *cfg = [applyButton.configuration copy];
+                    cfg.title = @"APLICADO ✓"; cfg.image = [UIImage systemImageNamed:@"checkmark.circle.fill"];
+                    cfg.baseBackgroundColor = [UIColor colorWithRed:0.10 green:0.72 blue:0.34 alpha:1.0];
+                    cfg.baseForegroundColor = UIColor.whiteColor; applyButton.configuration = cfg;
+                }
+                self->_status.text = @"Aplicado ✓  •  pulsa Original para volver al archivo original.";
+            } else {
+                self->_status.text = [NSString stringWithFormat:@"No se pudo pegar: %@", pasteError ?: @"error desconocido"];
+            }
         });
     });
 }
@@ -14266,9 +14420,19 @@ static BOOL wq_csw_paste(NSString *stagePath, NSString *target, NSString **outEr
                 self->_status.text = @"No se pudo preparar el original.";
                 return;
             }
-            self->_status.text = pasted
-                ? @"Original restaurado ✓  •  el archivo volvió a la ruta de la página."
-                : [NSString stringWithFormat:@"No se pudo restaurar: %@", pasteError ?: @"error desconocido"];
+            if (pasted) {
+                [NSFileManager.defaultManager removeItemAtPath:[self appliedMarkerPathOf:serverPath] error:nil];
+                UIButton *applyButton = (index >= 0 && 2 * index < (NSInteger)self->_actions.count) ? self->_actions[2 * index] : nil;
+                if (applyButton.configuration) {
+                    UIButtonConfiguration *cfg = [applyButton.configuration copy];
+                    cfg.title = @"APLICAR"; cfg.image = [UIImage systemImageNamed:@"arrow.down.circle.fill"];
+                    cfg.baseBackgroundColor = [UIColor colorWithRed:0.08 green:0.48 blue:0.95 alpha:1.0];
+                    cfg.baseForegroundColor = UIColor.whiteColor; applyButton.configuration = cfg;
+                }
+                self->_status.text = @"Original restaurado ✓  •  el archivo volvió a la ruta de la página.";
+            } else {
+                self->_status.text = [NSString stringWithFormat:@"No se pudo restaurar: %@", pasteError ?: @"error desconocido"];
+            }
         });
     });
 }
@@ -14309,7 +14473,8 @@ static BOOL wq_csw_paste(NSString *stagePath, NSString *target, NSString **outEr
 - (void)viewDidLoad
 {
     [super viewDidLoad];
-    self.view.backgroundColor = [self wq_cswBackground];
+    self.view.backgroundColor = [UIColor colorWithRed:0.008 green:0.014 blue:0.030 alpha:1.0];
+    wq_csw_installStormBackground(self.view);
     self.navigationItem.largeTitleDisplayMode = UINavigationItemLargeTitleDisplayModeNever;
     self.navigationController.navigationBarHidden = NO;
     self.navigationController.navigationBar.tintColor = UIColor.whiteColor;
@@ -14397,9 +14562,9 @@ static BOOL wq_csw_paste(NSString *stagePath, NSString *target, NSString **outEr
         cfg.image = [UIImage systemImageNamed:symbols[i]];
         cfg.imagePlacement = NSDirectionalRectEdgeLeading;
         cfg.imagePadding = 13;
-        cfg.baseBackgroundColor = [UIColor colorWithWhite:0.075 alpha:1];
-        cfg.baseForegroundColor = UIColor.whiteColor;
-        cfg.cornerStyle = UIButtonConfigurationCornerStyleCapsule;
+        cfg.baseBackgroundColor = [UIColor colorWithRed:0.006 green:0.025 blue:0.060 alpha:0.98];
+        cfg.baseForegroundColor = [UIColor colorWithRed:0.91 green:0.97 blue:1 alpha:1];
+        cfg.cornerStyle = UIButtonConfigurationCornerStyleLarge;
         cfg.contentInsets = NSDirectionalEdgeInsetsMake(18, 22, 18, 22);
         cfg.titleTextAttributesTransformer = ^NSDictionary<NSAttributedStringKey,id> *(NSDictionary<NSAttributedStringKey,id> *incoming) {
             NSMutableDictionary *attrs = [incoming mutableCopy];
@@ -14407,10 +14572,17 @@ static BOOL wq_csw_paste(NSString *stagePath, NSString *target, NSString **outEr
             return attrs;
         };
         button.configuration = cfg;
+        button.layer.cornerRadius = 21;
+        button.layer.borderWidth = 1.6;
+        button.layer.borderColor = [UIColor colorWithRed:0.45 green:0.80 blue:1 alpha:0.88].CGColor;
+        button.layer.shadowColor = [UIColor colorWithRed:0.02 green:0.40 blue:1 alpha:1].CGColor;
+        button.layer.shadowOpacity = 0.48;
+        button.layer.shadowRadius = 14;
+        button.layer.shadowOffset = CGSizeZero;
         button.tag = (NSInteger)i;
         [button addTarget:self action:@selector(wq_selectItem:) forControlEvents:UIControlEventTouchUpInside];
         [_content addArrangedSubview:button];
-        [button.heightAnchor constraintEqualToConstant:64].active = YES;
+        [button.heightAnchor constraintEqualToConstant:70].active = YES;
     }
 
     UILabel *footer = [UILabel new];
@@ -14497,12 +14669,13 @@ static BOOL wq_csw_paste(NSString *stagePath, NSString *target, NSString **outEr
 
     _backgroundGradient = [CAGradientLayer layer];
     _backgroundGradient.colors = @[
-        (__bridge id)[UIColor colorWithRed:0.075 green:0.085 blue:0.105 alpha:1.0].CGColor,
+        (__bridge id)[UIColor colorWithRed:0.015 green:0.12 blue:0.23 alpha:1.0].CGColor,
         (__bridge id)[UIColor colorWithRed:0.018 green:0.022 blue:0.030 alpha:1.0].CGColor,
         (__bridge id)[UIColor blackColor].CGColor
     ];
     _backgroundGradient.locations = @[@0.0, @0.52, @1.0];
     [self.view.layer insertSublayer:_backgroundGradient atIndex:0];
+    wq_csw_installStormBackground(self.view);
 
     // Soft ambient highlights behind the content.
     UIView *glow = [UIView new];
@@ -14592,7 +14765,9 @@ static BOOL wq_csw_paste(NSString *stagePath, NSString *target, NSString **outEr
     card.backgroundColor = [UIColor colorWithWhite:0.045 alpha:0.94];
     card.layer.cornerRadius = 25;
     card.layer.borderWidth = 1;
-    card.layer.borderColor = [UIColor colorWithWhite:1 alpha:0.09].CGColor;
+    card.layer.borderColor = [UIColor colorWithRed:.20 green:.62 blue:1 alpha:.72].CGColor;
+    card.layer.shadowColor = [UIColor colorWithRed:.05 green:.42 blue:1 alpha:1].CGColor;
+    card.layer.shadowOpacity = .42; card.layer.shadowRadius = 18; card.layer.shadowOffset = CGSizeZero;
     card.clipsToBounds = YES;
     [page addArrangedSubview:card];
 
@@ -14693,8 +14868,8 @@ static BOOL wq_csw_paste(NSString *stagePath, NSString *target, NSString **outEr
     continueConfig.title = @"CONTINUAR";
     continueConfig.image = [UIImage systemImageNamed:@"arrow.right"];
     continueConfig.imagePadding = 8;
-    continueConfig.baseBackgroundColor = [UIColor colorWithWhite:0.84 alpha:1];
-    continueConfig.baseForegroundColor = [UIColor colorWithWhite:0.06 alpha:1];
+    continueConfig.baseBackgroundColor = [UIColor colorWithRed:0.08 green:0.48 blue:0.98 alpha:1];
+    continueConfig.baseForegroundColor = UIColor.whiteColor;
     continueConfig.cornerStyle = UIButtonConfigurationCornerStyleMedium;
     continueConfig.titleTextAttributesTransformer = ^NSDictionary<NSAttributedStringKey,id> *(NSDictionary<NSAttributedStringKey,id> *incoming) {
         NSMutableDictionary *attrs = [incoming mutableCopy];
