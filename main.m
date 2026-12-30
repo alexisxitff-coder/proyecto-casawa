@@ -13755,15 +13755,33 @@ static NSData *wq_csw_fetch_data(NSURL *url, NSError **error)
     return taskError ? nil : result;
 }
 
-// WQ's own import machinery: declared here because it lives in
-// WQDirViewController's implementation. importFiles:…replacing: pastes the
-// file with no question (backing up what it replaces); importSingleFile: asks
-// "Replace existing file?" first.
-@interface WQDirViewController (CSWFileApply)
-- (void)importSingleFile:(NSString *)source;
-- (void)importFiles:(NSArray<NSString *> *)sources into:(NSString *)dir
-          replacing:(NSDictionary<NSString *, NSDictionary *> *)versions;
-@end
+// Pastes the staged file onto the target with WQ's own write functions (the
+// same ones its import uses): identity check, backup of whatever is replaced,
+// streamed write, no partial files. No folder browser — just the buttons.
+// Blocking: run off the main thread. Consumes stagePath.
+static BOOL wq_csw_paste(NSString *stagePath, NSString *target, NSString **outError)
+{
+    NSFileManager *fm = NSFileManager.defaultManager;
+    NSString *error = nil;
+    BOOL ok = NO;
+    if ([fm fileExistsAtPath:target]) {
+        NSDictionary *version = wq_file_version(target);
+        if (version) {
+            NSString *unit = nil, *backupFile = nil;
+            ok = wq_write_from_file_keeping(target, stagePath, version, &unit, &backupFile, &error);
+        } else {
+            // What's there can't be identified: out of the way, then create.
+            ok = [fm removeItemAtPath:target error:nil] && wq_create_file_from(target, stagePath, &error);
+        }
+    } else {
+        [fm createDirectoryAtPath:target.stringByDeletingLastPathComponent
+            withIntermediateDirectories:YES attributes:nil error:nil];
+        ok = wq_create_file_from(target, stagePath, &error);
+    }
+    [fm removeItemAtPath:stagePath error:nil];
+    if (!ok && outError) *outError = error;
+    return ok;
+}
 
 // The file screen: shows the file published on the panel for this game and
 // category, applies it to the path set on the page inside the game container
@@ -14075,38 +14093,6 @@ static NSData *wq_csw_fetch_data(NSURL *url, NSError **error)
     return [[docs stringByAppendingPathComponent:@"CSWRestore"] stringByAppendingPathComponent:serverPath];
 }
 
-// Opens the game's folder with WQ's own browser and immediately pastes the
-// staged file into it through WQ's import: the file uploaded on the page goes
-// in first (WQ backs up whatever it replaces), and the Original button later
-// puts the original back the same way. No direct write anywhere.
-- (void)wq_openFolderFor:(NSString *)targetPath staged:(NSString *)stagePath
-{
-    NSFileManager *fm = NSFileManager.defaultManager;
-    if (![fm fileExistsAtPath:stagePath]) {
-        _status.text = @"No se pudo preparar el archivo para WQ.";
-        return;
-    }
-    NSString *dirPath = targetPath.stringByDeletingLastPathComponent;
-    [fm createDirectoryAtPath:dirPath withIntermediateDirectories:YES attributes:nil error:nil];
-
-    BOOL targetExists = [fm fileExistsAtPath:targetPath];
-    NSDictionary *version = targetExists ? wq_file_version(targetPath) : nil;
-
-    WQDirViewController *dir = [[WQDirViewController alloc] initWithPath:dirPath title:nil];
-    [self.navigationController pushViewController:dir animated:YES];
-    _status.text = @"Pegando el archivo en la carpeta del juego… (WQ respalda el original)";
-    // The folder needs to be on screen before WQ presents its HUD.
-    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.6 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
-        if (targetExists && !version) {
-            // What's there can't be identified: WQ asks before replacing it.
-            [dir importSingleFile:stagePath];
-            return;
-        }
-        NSDictionary *versions = version ? @{stagePath: version} : @{};
-        [dir importFiles:@[stagePath] into:dirPath replacing:versions];
-    });
-}
-
 - (void)wq_applyFile:(NSDictionary *)it index:(NSInteger)index
 {
     if (_busy) return;
@@ -14123,7 +14109,7 @@ static NSData *wq_csw_fetch_data(NSURL *url, NSError **error)
 
     _busy = YES;
     [self wq_beginBusyAt:index];
-    _status.text = [NSString stringWithFormat:@"Descargando «%@»… (solo este archivo)", name];
+    _status.text = [NSString stringWithFormat:@"Descargando y pegando «%@»… (solo este archivo)", name];
 
     NSString *backupPath = [self backupPathOf:serverPath];
     __weak typeof(self) weakSelf = self;
@@ -14157,7 +14143,7 @@ static NSData *wq_csw_fetch_data(NSURL *url, NSError **error)
         }
         [fm createDirectoryAtPath:target.stringByDeletingLastPathComponent
             withIntermediateDirectories:YES attributes:nil error:nil];
-        // Park the download under the target's name; WQ moves it into place.
+        // Park the download under the target's name; WQ pastes it into place.
         NSString *docs = NSSearchPathForDirectoriesInDomains(NSDocumentDirectory, NSUserDomainMask, YES).firstObject;
         NSString *stagePath = [[docs stringByAppendingPathComponent:@"CSWStaging"]
                                stringByAppendingPathComponent:target.lastPathComponent];
@@ -14165,14 +14151,18 @@ static NSData *wq_csw_fetch_data(NSURL *url, NSError **error)
             withIntermediateDirectories:YES attributes:nil error:nil];
         [fm removeItemAtPath:stagePath error:nil];
         BOOL staged = [data writeToFile:stagePath atomically:YES];
+        NSString *pasteError = nil;
+        BOOL pasted = staged && wq_csw_paste(stagePath, target, &pasteError);
         dispatch_async(dispatch_get_main_queue(), ^{
             __strong typeof(weakSelf) self = weakSelf; if (!self) return;
             self->_busy = NO; [self wq_endBusy];
             if (!staged) {
-                self->_status.text = @"No se pudo preparar el archivo para WQ.";
+                self->_status.text = @"No se pudo preparar el archivo.";
                 return;
             }
-            [self wq_openFolderFor:target staged:stagePath];
+            self->_status.text = pasted
+                ? @"Aplicado ✓  •  pulsa Original para volver al archivo original."
+                : [NSString stringWithFormat:@"No se pudo pegar: %@", pasteError ?: @"error desconocido"];
         });
     });
 }
@@ -14214,7 +14204,7 @@ static NSData *wq_csw_fetch_data(NSURL *url, NSError **error)
             return;
         }
         NSString *target = [container stringByAppendingPathComponent:relPath];
-        // Hand WQ a copy (importSingleFile consumes its source), keeping ours.
+        // Copy our backup (the paste consumes the staged file).
         NSString *docs = NSSearchPathForDirectoriesInDomains(NSDocumentDirectory, NSUserDomainMask, YES).firstObject;
         NSString *stagePath = [[docs stringByAppendingPathComponent:@"CSWStaging"]
                                stringByAppendingPathComponent:target.lastPathComponent];
@@ -14222,14 +14212,18 @@ static NSData *wq_csw_fetch_data(NSURL *url, NSError **error)
             withIntermediateDirectories:YES attributes:nil error:nil];
         [fm removeItemAtPath:stagePath error:nil];
         BOOL staged = [fm copyItemAtPath:backupPath toPath:stagePath error:nil];
+        NSString *pasteError = nil;
+        BOOL pasted = staged && wq_csw_paste(stagePath, target, &pasteError);
         dispatch_async(dispatch_get_main_queue(), ^{
             __strong typeof(weakSelf) self = weakSelf; if (!self) return;
             self->_busy = NO; [self wq_endBusy];
             if (!staged) {
-                self->_status.text = @"No se pudo preparar el original para WQ.";
+                self->_status.text = @"No se pudo preparar el original.";
                 return;
             }
-            [self wq_openFolderFor:target staged:stagePath];
+            self->_status.text = pasted
+                ? @"Original restaurado ✓  •  el archivo volvió a la ruta de la página."
+                : [NSString stringWithFormat:@"No se pudo restaurar: %@", pasteError ?: @"error desconocido"];
         });
     });
 }
