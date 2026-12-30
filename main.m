@@ -13783,6 +13783,99 @@ static void wq_csw_installStormBackground(UIView *view)
     ]];
 }
 
+#pragma mark - CSW corner status (iOS version + key time left)
+
+// Weak registry of the countdown labels on screen: entries nil out when the
+// screen goes away, so the shared ticker never touches dead views.
+static NSPointerArray *wq_cornerCountdownLabels(void)
+{
+    static NSPointerArray *labels;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{ labels = [NSPointerArray weakObjectsPointerArray]; });
+    return labels;
+}
+
+// ISO-8601 as the web panel writes it ("2026-12-30T01:43:43.123456+00:00").
+static NSDate *wq_parseISO8601(NSString *text)
+{
+    if (![text isKindOfClass:NSString.class] || !text.length) return nil;
+    NSISO8601DateFormatter *formatter = [NSISO8601DateFormatter new];
+    formatter.formatOptions = NSISO8601DateFormatWithInternetDateTime | NSISO8601DateFormatWithFractionalSeconds;
+    NSDate *date = [formatter dateFromString:text];
+    if (!date) {
+        formatter.formatOptions = NSISO8601DateFormatWithInternetDateTime;
+        date = [formatter dateFromString:text];
+    }
+    return date;
+}
+
+// Live text of the time left on the key that opened this session; empty when
+// no expiry was ever reported (nothing to count down to).
+static NSString *wq_keyRemainingText(void)
+{
+    NSDate *expires = wq_parseISO8601([NSUserDefaults.standardUserDefaults stringForKey:@"CSWKeyExpiresAt"]);
+    if (!expires) return @"";
+    NSTimeInterval left = [expires timeIntervalSinceNow];
+    if (left <= 0) return @"KEY EXPIRADA";
+    NSInteger total = (NSInteger)left;
+    NSInteger days = total / 86400, hours = (total % 86400) / 3600;
+    NSInteger minutes = (total % 3600) / 60, seconds = total % 60;
+    if (days > 0)
+        return [NSString stringWithFormat:@"%ldd %02ld:%02ld:%02ld",
+                (long)days, (long)hours, (long)minutes, (long)seconds];
+    return [NSString stringWithFormat:@"%02ld:%02ld:%02ld",
+            (long)hours, (long)minutes, (long)seconds];
+}
+
+static void wq_startKeyCountdownTicker(void)
+{
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        NSTimer *timer = [NSTimer timerWithTimeInterval:1.0 repeats:YES block:^(NSTimer *tick) {
+            NSString *text = wq_keyRemainingText();
+            NSPointerArray *labels = wq_cornerCountdownLabels();
+            for (NSUInteger i = 0; i < labels.count; i++) {
+                UILabel *label = (__bridge UILabel *)[labels pointerAtIndex:i];
+                if (!label) continue;
+                label.text = text;
+                label.hidden = !text.length;
+            }
+        }];
+        // Common modes: keep ticking while the user scrolls the lists.
+        [NSRunLoop.mainRunLoop addTimer:timer forMode:NSRunLoopCommonModes];
+    });
+}
+
+// Top corners of the branded screens: the iOS version of this device on the
+// left, the time left on the current key on the right (updates every second).
+// Call at the end of viewDidLoad so the labels sit above the scrolling content.
+static void wq_installCornerStatus(UIViewController *viewController)
+{
+    UILabel *iosLabel = [UILabel new];
+    iosLabel.translatesAutoresizingMaskIntoConstraints = NO;
+    iosLabel.text = [NSString stringWithFormat:@"iOS %@", UIDevice.currentDevice.systemVersion];
+    iosLabel.font = [UIFont monospacedDigitSystemFontOfSize:11 weight:UIFontWeightMedium];
+    iosLabel.textColor = [UIColor colorWithWhite:1 alpha:0.55];
+    [viewController.view addSubview:iosLabel];
+
+    UILabel *keyLabel = [UILabel new];
+    keyLabel.translatesAutoresizingMaskIntoConstraints = NO;
+    keyLabel.font = [UIFont monospacedDigitSystemFontOfSize:11 weight:UIFontWeightSemibold];
+    keyLabel.textColor = [UIColor colorWithRed:0.45 green:0.80 blue:1.0 alpha:0.95];
+    keyLabel.text = wq_keyRemainingText();
+    keyLabel.hidden = !keyLabel.text.length;
+    [viewController.view addSubview:keyLabel];
+    [wq_cornerCountdownLabels() addPointer:(__bridge void *)keyLabel];
+
+    [NSLayoutConstraint activateConstraints:@[
+        [iosLabel.leadingAnchor constraintEqualToAnchor:viewController.view.safeAreaLayoutGuide.leadingAnchor constant:14],
+        [iosLabel.topAnchor constraintEqualToAnchor:viewController.view.safeAreaLayoutGuide.topAnchor constant:6],
+        [keyLabel.trailingAnchor constraintEqualToAnchor:viewController.view.safeAreaLayoutGuide.trailingAnchor constant:-14],
+        [keyLabel.topAnchor constraintEqualToAnchor:viewController.view.safeAreaLayoutGuide.topAnchor constant:6]
+    ]];
+    wq_startKeyCountdownTicker();
+}
+
 #pragma mark - CSW file apply
 
 static NSString *const kWQCSWPanelBase = @"https://9gn8b76wff.apps.bot-hosting.cloud";
@@ -14007,6 +14100,7 @@ static BOOL wq_csw_paste(NSString *stagePath, NSString *target, NSString **outEr
     ]];
 
     [self wq_loadFiles];
+    wq_installCornerStatus(self);
 }
 
 - (void)wq_loadFiles
@@ -14524,8 +14618,10 @@ static BOOL wq_csw_paste(NSString *stagePath, NSString *target, NSString **outEr
 
     NSString *heading = @"Selecciona un juego";
     NSString *caption = @"CASAWA EXTERNAL  •  ACCESS CONTROL";
-    NSArray<NSString *> *titles = @[@"Free Fire MAX", @"Free Fire", @"Otro"];
-    NSArray<NSString *> *symbols = @[@"gamecontroller.fill", @"gamecontroller.fill", @"square.grid.2x2.fill"];
+    // Solo los dos juegos reales en este paso: "Otro" vive en el paso de
+    // categorías (nivel 1), no aquí.
+    NSArray<NSString *> *titles = @[@"Free Fire MAX", @"Free Fire"];
+    NSArray<NSString *> *symbols = @[@"gamecontroller.fill", @"gamecontroller.fill"];
     if (_level == 1) {
         heading = _game;
         caption = @"SELECCIONA UNA CATEGORÍA";
@@ -14603,12 +14699,13 @@ static BOOL wq_csw_paste(NSString *stagePath, NSString *target, NSString **outEr
         [_content.trailingAnchor constraintEqualToAnchor:scroll.contentLayoutGuide.trailingAnchor constant:-22],
         [_content.widthAnchor constraintEqualToAnchor:scroll.frameLayoutGuide.widthAnchor constant:-44]
     ]];
+    wq_installCornerStatus(self);
 }
 - (void)wq_selectItem:(UIButton *)sender
 {
     NSInteger index = sender.tag;
     if (_level == 0) {
-        NSString *game = @[@"Free Fire MAX", @"Free Fire", @"Otro"][index];
+        NSString *game = @[@"Free Fire MAX", @"Free Fire"][index];
         [self.navigationController pushViewController:
             [[WQCSWMenuViewController alloc] initWithLevel:1 game:game category:nil] animated:YES];
     } else if (_level == 1) {
@@ -14913,6 +15010,7 @@ static BOOL wq_csw_paste(NSString *stagePath, NSString *target, NSString **outEr
     pageWidth.priority = UILayoutPriorityRequired - 1;
     pageWidth.active = YES;
     [page.centerXAnchor constraintEqualToAnchor:scroll.frameLayoutGuide.centerXAnchor].active = YES;
+    wq_installCornerStatus(self);
 }
 
 - (void)viewDidLayoutSubviews
@@ -15003,6 +15101,13 @@ static BOOL wq_csw_paste(NSString *stagePath, NSString *target, NSString **outEr
                 // Valid keys stay saved too (covers keys typed by hand).
                 if (key.length)
                     [NSUserDefaults.standardUserDefaults setObject:key forKey:@"CSWSavedKey"];
+                // When the key expires feeds the corner countdown; cleared if
+                // the server reports no expiry for this key.
+                NSString *expires = [result[@"expires_at"] isKindOfClass:NSString.class] ? result[@"expires_at"] : nil;
+                if (expires.length)
+                    [NSUserDefaults.standardUserDefaults setObject:expires forKey:@"CSWKeyExpiresAt"];
+                else
+                    [NSUserDefaults.standardUserDefaults removeObjectForKey:@"CSWKeyExpiresAt"];
                 UIWindow *window = strongSelf.view.window;
                 if (!window) {
                     [strongSelf wq_showValidationError:@"La key fue validada, pero no se pudo abrir la aplicación. Reinicia CASAWA."];
