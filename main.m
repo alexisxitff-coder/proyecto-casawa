@@ -13979,6 +13979,10 @@ static BOOL wq_csw_paste(NSString *stagePath, NSString *target, NSString **outEr
     UILabel *_status;
     NSMutableArray<UIButton *> *_actions;
     NSMutableArray<UIActivityIndicatorView *> *_spinners;
+    NSMutableArray<UIButton *> *_selectButtons;   // casillas de selección por fila
+    NSMutableArray<NSNumber *> *_selectedIndices;   // indices de las filas marcadas en el combo
+    UIButton *_comboApplyButton;
+    UIButton *_comboRestoreButton;
     NSInteger _busyIndex;   // -1: nada cargando
     BOOL _busy;
 }
@@ -13991,6 +13995,8 @@ static BOOL wq_csw_paste(NSString *stagePath, NSString *target, NSString **outEr
         _sub = [sub copy] ?: @"";
         _actions = [NSMutableArray new];
         _spinners = [NSMutableArray new];
+        _selectButtons = [NSMutableArray new];
+        _selectedIndices = [NSMutableArray new];
         _busyIndex = -1;
     }
     return self;
@@ -14071,6 +14077,40 @@ static BOOL wq_csw_paste(NSString *stagePath, NSString *target, NSString **outEr
     _rows.spacing = 14;
     [_content addArrangedSubview:_rows];
 
+    UIStackView *comboRow = [[UIStackView alloc] initWithArrangedSubviews:@[]];
+    comboRow.axis = UILayoutConstraintAxisHorizontal;
+    comboRow.distribution = UIStackViewDistributionFillEqually;
+    comboRow.spacing = 10;
+    [_content addArrangedSubview:comboRow];
+
+    UIButtonConfiguration *comboApplyCfg = [UIButtonConfiguration filledButtonConfiguration];
+    comboApplyCfg.title = @"Aplicar combo";
+    comboApplyCfg.image = [UIImage systemImageNamed:@"arrow.down.circle.fill"];
+    comboApplyCfg.imagePadding = 7;
+    comboApplyCfg.baseBackgroundColor = [UIColor colorWithRed:0.08 green:0.48 blue:0.95 alpha:1.0];
+    comboApplyCfg.baseForegroundColor = UIColor.whiteColor;
+    comboApplyCfg.cornerStyle = UIButtonConfigurationCornerStyleCapsule;
+    comboApplyCfg.contentInsets = NSDirectionalEdgeInsetsMake(15, 17, 15, 17);
+    __weak typeof(self) weakSelf = self;
+    _comboApplyButton = [UIButton buttonWithConfiguration:comboApplyCfg primaryAction:[UIAction actionWithHandler:^(__kindof UIAction *__unused action) {
+        [weakSelf wq_applyCombo];
+    }]];
+    [comboRow addArrangedSubview:_comboApplyButton];
+
+    UIButtonConfiguration *comboRestoreCfg = [UIButtonConfiguration filledButtonConfiguration];
+    comboRestoreCfg.title = @"Original combo";
+    comboRestoreCfg.image = [UIImage systemImageNamed:@"arrow.uturn.backward.circle"];
+    comboRestoreCfg.imagePadding = 7;
+    comboRestoreCfg.baseBackgroundColor = [UIColor colorWithRed:0.012 green:0.025 blue:0.055 alpha:1];
+    comboRestoreCfg.baseForegroundColor = [UIColor colorWithRed:0.88 green:0.96 blue:1 alpha:1];
+    comboRestoreCfg.cornerStyle = UIButtonConfigurationCornerStyleCapsule;
+    comboRestoreCfg.contentInsets = NSDirectionalEdgeInsetsMake(15, 17, 15, 17);
+    _comboRestoreButton = [UIButton buttonWithConfiguration:comboRestoreCfg primaryAction:[UIAction actionWithHandler:^(__kindof UIAction *__unused action) {
+        [weakSelf wq_restoreCombo];
+    }]];
+    [comboRow addArrangedSubview:_comboRestoreButton];
+    [self wq_updateComboButtons];
+
     UIButtonConfiguration *backCfg = [UIButtonConfiguration filledButtonConfiguration];
     backCfg.title = @"Volver";
     backCfg.image = [UIImage systemImageNamed:@"arrow.left"];
@@ -14079,7 +14119,6 @@ static BOOL wq_csw_paste(NSString *stagePath, NSString *target, NSString **outEr
     backCfg.baseForegroundColor = UIColor.whiteColor;
     backCfg.cornerStyle = UIButtonConfigurationCornerStyleCapsule;
     backCfg.contentInsets = NSDirectionalEdgeInsetsMake(16, 22, 16, 22);
-    __weak typeof(self) weakSelf = self;
     UIButton *back = [UIButton buttonWithConfiguration:backCfg primaryAction:[UIAction actionWithHandler:^(__kindof UIAction *__unused action) {
         [weakSelf.navigationController popViewControllerAnimated:YES];
     }]];
@@ -14142,7 +14181,9 @@ static BOOL wq_csw_paste(NSString *stagePath, NSString *target, NSString **outEr
     }
     [_actions removeAllObjects];
     [_spinners removeAllObjects];
+    [_selectButtons removeAllObjects];
     _busyIndex = -1;
+    _selectedIndices = [NSMutableArray new];
     if (!_files.count) {
         _status.text = @"No hay archivos publicados para esta categoría.";
         return;
@@ -14196,7 +14237,7 @@ static BOOL wq_csw_paste(NSString *stagePath, NSString *target, NSString **outEr
     };
     __weak typeof(self) weakSelf = self;
     UIButton *apply = [UIButton buttonWithConfiguration:applyCfg primaryAction:[UIAction actionWithHandler:^(__kindof UIAction *__unused action) {
-        [weakSelf wq_applyFile:it index:index];
+        [weakSelf wq_applyFile:it index:index completion:nil];
     }]];
 
     UIButtonConfiguration *restoreCfg = [UIButtonConfiguration filledButtonConfiguration];
@@ -14211,7 +14252,7 @@ static BOOL wq_csw_paste(NSString *stagePath, NSString *target, NSString **outEr
         NSMutableDictionary *attrs = [incoming mutableCopy]; attrs[NSFontAttributeName] = [UIFont systemFontOfSize:16 weight:UIFontWeightBold]; return attrs;
     };
     UIButton *restore = [UIButton buttonWithConfiguration:restoreCfg primaryAction:[UIAction actionWithHandler:^(__kindof UIAction *__unused action) {
-        [weakSelf wq_restoreFile:it index:index];
+        [weakSelf wq_restoreFile:it index:index completion:nil];
     }]];
     apply.layer.cornerRadius = 24; apply.layer.borderWidth = 1.4;
     apply.layer.borderColor = [UIColor colorWithRed:.48 green:.82 blue:1 alpha:.95].CGColor;
@@ -14237,7 +14278,15 @@ static BOOL wq_csw_paste(NSString *stagePath, NSString *target, NSString **outEr
     spinRow.alignment = UIStackViewAlignmentCenter;
     [_spinners addObject:spin];
 
-    UIStackView *inner = [[UIStackView alloc] initWithArrangedSubviews:@[nameLabel, metaLabel, buttons, spinRow]];
+    UIButtonConfiguration *selCfg = [UIButtonConfiguration plainButtonConfiguration];
+    selCfg.image = [UIImage systemImageNamed:[self wq_isSelectedAtIndex:index] ? @"checkmark.circle.fill" : @"circle"];
+    selCfg.imagePadding = 2;
+    selCfg.baseBackgroundColor = [UIColor clearColor];
+    selCfg.baseForegroundColor = UIColor.whiteColor;
+    UIButton *selectBox = [UIButton buttonWithConfiguration:selCfg primaryAction:[UIAction actionWithHandler:^(__kindof UIAction *__unused action) {
+        [weakSelf wq_toggleSelectAtIndex:index];
+    }]];
+    UIStackView *inner = [[UIStackView alloc] initWithArrangedSubviews:@[selectBox, nameLabel, metaLabel, buttons, spinRow]];
     inner.axis = UILayoutConstraintAxisVertical;
     inner.spacing = 8;
     inner.layoutMargins = UIEdgeInsetsMake(18, 15, 16, 15);
@@ -14263,6 +14312,8 @@ static BOOL wq_csw_paste(NSString *stagePath, NSString *target, NSString **outEr
         [inner.bottomAnchor constraintEqualToAnchor:card.bottomAnchor],
         [inner.leadingAnchor constraintEqualToAnchor:card.leadingAnchor],
         [inner.trailingAnchor constraintEqualToAnchor:card.trailingAnchor],
+        [selectBox.widthAnchor constraintEqualToConstant:20],
+        [selectBox.heightAnchor constraintEqualToConstant:20],
     ]];
     return card;
 }
@@ -14273,6 +14324,36 @@ static BOOL wq_csw_paste(NSString *stagePath, NSString *target, NSString **outEr
         b.enabled = enabled;
         b.alpha = enabled ? 1.0 : 0.5;
     }
+}
+
+- (BOOL)wq_isSelectedAtIndex:(NSInteger)index
+{
+    for (NSNumber *v in _selectedIndices) {
+        if ([v integerValue] == index) return YES;
+    }
+    return NO;
+}
+
+- (void)wq_toggleSelectAtIndex:(NSInteger)index
+{
+    if ([self wq_isSelectedAtIndex:index]) {
+        for (NSUInteger i = 0; i < _selectedIndices.count; i++) {
+            if ([_selectedIndices[i] integerValue] == index) {
+                [_selectedIndices removeObjectAtIndex:i];
+                break;
+            }
+        }
+    } else {
+        [_selectedIndices addObject:@(index)];
+    }
+    [self wq_updateComboButtons];
+}
+
+- (void)wq_updateComboButtons
+{
+    BOOL can = (_selectedIndices.count == 2);
+    _comboApplyButton.enabled = can;
+    _comboRestoreButton.enabled = can;
 }
 
 // Only the row being worked on shows its spinner and disables its buttons;
@@ -14344,12 +14425,12 @@ static BOOL wq_csw_paste(NSString *stagePath, NSString *target, NSString **outEr
     return [[docs stringByAppendingPathComponent:@"CSWApplied"] stringByAppendingPathComponent:hex];
 }
 
-- (void)wq_applyFile:(NSDictionary *)it index:(NSInteger)index
+- (void)wq_applyFile:(NSDictionary *)it index:(NSInteger)index completion:(void (^)(void))completion
 {
     if (_busy) return;
     NSString *serverPath = [it[@"path"] isKindOfClass:NSString.class] ? it[@"path"] : nil;
     NSString *relPath = serverPath.length ? [self gameRelativePathOf:it serverPath:serverPath] : nil;
-    if (!relPath.length) { _status.text = @"La ruta del archivo no es válida."; return; }
+    if (!relPath.length) { _status.text = @"La ruta del archivo no es válida."; if (completion) completion(); return; }
     NSString *name = [it[@"display_name"] isKindOfClass:NSString.class] && [it[@"display_name"] length]
         ? it[@"display_name"]
         : ([it[@"target_name"] isKindOfClass:NSString.class] && [it[@"target_name"] length]
@@ -14358,7 +14439,7 @@ static BOOL wq_csw_paste(NSString *stagePath, NSString *target, NSString **outEr
     NSString *bundleID = self.bundleID;
     NSURL *url = [NSURL URLWithString:[NSString stringWithFormat:@"%@/uploads/%@", kWQCSWPanelBase,
         [serverPath stringByAddingPercentEncodingWithAllowedCharacters:NSCharacterSet.URLPathAllowedCharacterSet]]];
-    if (!url) { _status.text = @"URL inválida."; return; }
+    if (!url) { _status.text = @"URL inválida."; if (completion) completion(); return; }
 
     _busy = YES;
     [self wq_beginBusyAt:index];
@@ -14374,6 +14455,7 @@ static BOOL wq_csw_paste(NSString *stagePath, NSString *target, NSString **outEr
                 __strong typeof(weakSelf) self = weakSelf; if (!self) return;
                 self->_busy = NO; [self wq_endBusy];
                 self->_status.text = @"No se pudo descargar el archivo. Revisa tu conexión.";
+                if (completion) completion();
             });
             return;
         }
@@ -14383,6 +14465,7 @@ static BOOL wq_csw_paste(NSString *stagePath, NSString *target, NSString **outEr
                 __strong typeof(weakSelf) self = weakSelf; if (!self) return;
                 self->_busy = NO; [self wq_endBusy];
                 self->_status.text = @"No se encontró la carpeta del juego. Comprueba que esté instalado.";
+                if (completion) completion();
             });
             return;
         }
@@ -14400,6 +14483,7 @@ static BOOL wq_csw_paste(NSString *stagePath, NSString *target, NSString **outEr
                 self->_busy = NO; [self wq_endBusy];
                 self->_status.text = @"⚠️ Esa carpeta no existe en el juego: revisa la ruta en la web "
                     @"(debe terminar en la carpeta real, sin el nombre del archivo).";
+                if (completion) completion();
             });
             return;
         }
@@ -14424,6 +14508,7 @@ static BOOL wq_csw_paste(NSString *stagePath, NSString *target, NSString **outEr
             self->_busy = NO; [self wq_endBusy];
             if (!staged) {
                 self->_status.text = @"No se pudo preparar el archivo.";
+                if (completion) completion();
                 return;
             }
             if (pasted) {
@@ -14442,16 +14527,17 @@ static BOOL wq_csw_paste(NSString *stagePath, NSString *target, NSString **outEr
             } else {
                 self->_status.text = [NSString stringWithFormat:@"No se pudo pegar: %@", pasteError ?: @"error desconocido"];
             }
+            if (completion) completion();
         });
     });
 }
 
-- (void)wq_restoreFile:(NSDictionary *)it index:(NSInteger)index
+- (void)wq_restoreFile:(NSDictionary *)it index:(NSInteger)index completion:(void (^)(void))completion
 {
     if (_busy) return;
     NSString *serverPath = [it[@"path"] isKindOfClass:NSString.class] ? it[@"path"] : nil;
     NSString *relPath = serverPath.length ? [self gameRelativePathOf:it serverPath:serverPath] : nil;
-    if (!relPath.length) { _status.text = @"La ruta del archivo no es válida."; return; }
+    if (!relPath.length) { _status.text = @"La ruta del archivo no es válida."; if (completion) completion(); return; }
     NSString *name = [it[@"display_name"] isKindOfClass:NSString.class] && [it[@"display_name"] length]
         ? it[@"display_name"]
         : ([it[@"target_name"] isKindOfClass:NSString.class] && [it[@"target_name"] length]
@@ -14472,6 +14558,7 @@ static BOOL wq_csw_paste(NSString *stagePath, NSString *target, NSString **outEr
                 __strong typeof(weakSelf) self = weakSelf; if (!self) return;
                 self->_busy = NO; [self wq_endBusy];
                 self->_status.text = @"Todavía no hay original guardado: primero pulsa Aplicar.";
+                if (completion) completion();
             });
             return;
         }
@@ -14481,6 +14568,7 @@ static BOOL wq_csw_paste(NSString *stagePath, NSString *target, NSString **outEr
                 __strong typeof(weakSelf) self = weakSelf; if (!self) return;
                 self->_busy = NO; [self wq_endBusy];
                 self->_status.text = @"No se encontró la carpeta del juego. Comprueba que esté instalado.";
+                if (completion) completion();
             });
             return;
         }
@@ -14494,6 +14582,7 @@ static BOOL wq_csw_paste(NSString *stagePath, NSString *target, NSString **outEr
                 __strong typeof(weakSelf) self = weakSelf; if (!self) return;
                 self->_busy = NO; [self wq_endBusy];
                 self->_status.text = @"⚠️ Esa carpeta no existe en el juego: revisa la ruta en la web.";
+                if (completion) completion();
             });
             return;
         }
@@ -14512,6 +14601,7 @@ static BOOL wq_csw_paste(NSString *stagePath, NSString *target, NSString **outEr
             self->_busy = NO; [self wq_endBusy];
             if (!staged) {
                 self->_status.text = @"No se pudo preparar el original.";
+                if (completion) completion();
                 return;
             }
             if (pasted) {
@@ -14527,8 +14617,45 @@ static BOOL wq_csw_paste(NSString *stagePath, NSString *target, NSString **outEr
             } else {
                 self->_status.text = [NSString stringWithFormat:@"No se pudo restaurar: %@", pasteError ?: @"error desconocido"];
             }
+            if (completion) completion();
         });
     });
+}
+
+// Applies the two selected files as one combo: the first, then the second.
+- (void)wq_applyCombo
+{
+    if (_busy) return;
+    if (_selectedIndices.count != 2) {
+        _status.text = @"Selecciona exactamente 2 archivos para el combo.";
+        return;
+    }
+    if (_selectedIndices.count < 2) { _status.text = @"Selecciona exactamente 2 archivos para el combo."; return; }
+    NSInteger i1 = [(NSNumber *)_selectedIndices[0] integerValue];
+    NSInteger i2 = [(NSNumber *)_selectedIndices[1] integerValue];
+    __weak typeof(self) weakSelf = self;
+    [self wq_applyFile:_files[i1] index:i1 completion:^{
+        __strong typeof(weakSelf) self2 = weakSelf;
+        [self2 wq_applyFile:_files[i2] index:i2];
+    }];
+}
+
+// Restores the two selected files as one combo: the first, then the second.
+- (void)wq_restoreCombo
+{
+    if (_busy) return;
+    if (_selectedIndices.count != 2) {
+        _status.text = @"Selecciona exactamente 2 archivos para el combo.";
+        return;
+    }
+    if (_selectedIndices.count < 2) { _status.text = @"Selecciona exactamente 2 archivos para el combo."; return; }
+    NSInteger i1 = [(NSNumber *)_selectedIndices[0] integerValue];
+    NSInteger i2 = [(NSNumber *)_selectedIndices[1] integerValue];
+    __weak typeof(self) weakSelf = self;
+    [self wq_restoreFile:_files[i1] index:i1 completion:^{
+        __strong typeof(weakSelf) self2 = weakSelf;
+        [self2 wq_restoreFile:_files[i2] index:i2];
+    }];
 }
 
 @end
