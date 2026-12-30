@@ -14979,7 +14979,27 @@ static BOOL wq_csw_paste(NSString *stagePath, NSString *target, NSString **outEr
     [continueButton.heightAnchor constraintEqualToConstant:53].active = YES;
     [cardStack setCustomSpacing:16 afterView:continueButton];
 
-    // No web buttons here: nothing inside the app opens the panel.
+    // WhatsApp sales channel: leaves the app for wa.me (not the web panel).
+    UIButton *buyButton = [UIButton buttonWithType:UIButtonTypeSystem];
+    buyButton.translatesAutoresizingMaskIntoConstraints = NO;
+    UIButtonConfiguration *buyConfig = [UIButtonConfiguration tintedButtonConfiguration];
+    buyConfig.title = @"COMPRAR KEY";
+    buyConfig.image = [UIImage systemImageNamed:@"cart.fill"];
+    buyConfig.imagePadding = 8;
+    buyConfig.baseForegroundColor = [UIColor colorWithRed:0.16 green:0.83 blue:0.40 alpha:1.0];
+    buyConfig.baseBackgroundColor = [UIColor colorWithWhite:1 alpha:0.06];
+    buyConfig.cornerStyle = UIButtonConfigurationCornerStyleMedium;
+    buyConfig.contentInsets = NSDirectionalEdgeInsetsMake(12, 17, 12, 17);
+    buyConfig.titleTextAttributesTransformer = ^NSDictionary<NSAttributedStringKey,id> *(NSDictionary<NSAttributedStringKey,id> *incoming) {
+        NSMutableDictionary *attrs = [incoming mutableCopy];
+        attrs[NSFontAttributeName] = [UIFont systemFontOfSize:15 weight:UIFontWeightBold];
+        return attrs;
+    };
+    buyButton.configuration = buyConfig;
+    [buyButton addTarget:self action:@selector(wq_buyKey) forControlEvents:UIControlEventTouchUpInside];
+    [cardStack addArrangedSubview:buyButton];
+    [buyButton.heightAnchor constraintEqualToConstant:48].active = YES;
+    [cardStack setCustomSpacing:14 afterView:buyButton];
 
     UILabel *secure = [UILabel new];
     secure.text = @"🔒  Tu key se valida de forma segura con el servidor CSW.";
@@ -15133,6 +15153,21 @@ static BOOL wq_csw_paste(NSString *stagePath, NSString *target, NSString **outEr
         });
     }];
     [validationTask resume];
+}
+
+// Opens the WhatsApp sales chat (wa.me redirects to the installed app).
+- (void)wq_buyKey
+{
+    NSURL *url = [NSURL URLWithString:@"https://wa.me/527341183976"];
+    if (!url) return;
+    [UIApplication.sharedApplication openURL:url options:@{} completionHandler:^(BOOL opened) {
+        if (opened) return;
+        UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"WhatsApp"
+            message:@"No se pudo abrir el enlace. Instala WhatsApp o entra a wa.me/527341183976 desde el navegador."
+            preferredStyle:UIAlertControllerStyleAlert];
+        [alert addAction:[UIAlertAction actionWithTitle:@"OK" style:UIAlertActionStyleDefault handler:nil]];
+        [self presentViewController:alert animated:YES completion:nil];
+    }];
 }
 
 - (void)wq_supportComingSoon

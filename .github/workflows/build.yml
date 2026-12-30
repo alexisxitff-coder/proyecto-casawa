@@ -28,17 +28,17 @@ jobs:
       - name: Checkout exact repository revision
         uses: actions/checkout@v4
 
-      - name: Mark this build as a new CSW test
+      - name: Set the app display name
         shell: bash
         env:
           BUILD_NUMBER: ${{ github.run_number }}
         run: |
           set -e
           test -f Info.plist
-          /usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName CASAWA CSW TEST" Info.plist
+          /usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName CASAWA EXTERNAL" Info.plist
           /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $BUILD_NUMBER" Info.plist
 
-          echo "BUILD CSW TEST: $BUILD_NUMBER"
+          echo "BUILD CASAWA EXTERNAL: $BUILD_NUMBER"
           echo "Nombre de la app:"
           /usr/libexec/PlistBuddy -c "Print :CFBundleDisplayName" Info.plist
           echo "Numero de compilacion:"
@@ -130,8 +130,8 @@ jobs:
           echo "Build dentro de la IPA:"
           /usr/libexec/PlistBuddy -c "Print :CFBundleVersion" "$APP/Info.plist"
 
-          echo "Comprobando que contiene CASAWA CSW TEST..."
-          /usr/libexec/PlistBuddy -c "Print :CFBundleDisplayName" "$APP/Info.plist" | grep -q "CASAWA CSW TEST"
+          echo "Comprobando que contiene CASAWA EXTERNAL..."
+          /usr/libexec/PlistBuddy -c "Print :CFBundleDisplayName" "$APP/Info.plist" | grep -q "CASAWA EXTERNAL"
 
           echo "IPA verificada correctamente."
           ls -lh WQFiles.ipa
