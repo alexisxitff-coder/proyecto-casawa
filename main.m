@@ -14191,6 +14191,7 @@ static BOOL wq_csw_paste(NSString *stagePath, NSString *target, NSString **outEr
     _status.text = _files.count == 1 ? @"1 archivo disponible" :
         [NSString stringWithFormat:@"%lu archivos disponibles", (unsigned long)_files.count];
     for (NSUInteger i = 0; i < _files.count; i++) [_rows addArrangedSubview:[self wq_rowForFile:_files[i] index:(NSInteger)i]];
+    [self wq_updateComboButtons];
 }
 
 - (UIView *)wq_rowForFile:(NSDictionary *)it index:(NSInteger)index
@@ -14286,6 +14287,7 @@ static BOOL wq_csw_paste(NSString *stagePath, NSString *target, NSString **outEr
     UIButton *selectBox = [UIButton buttonWithConfiguration:selCfg primaryAction:[UIAction actionWithHandler:^(__kindof UIAction *__unused action) {
         [weakSelf wq_toggleSelectAtIndex:index];
     }]];
+    [_selectButtons addObject:selectBox];
     UIStackView *inner = [[UIStackView alloc] initWithArrangedSubviews:@[selectBox, nameLabel, metaLabel, buttons, spinRow]];
     inner.axis = UILayoutConstraintAxisVertical;
     inner.spacing = 8;
@@ -14630,13 +14632,12 @@ static BOOL wq_csw_paste(NSString *stagePath, NSString *target, NSString **outEr
         _status.text = @"Selecciona exactamente 2 archivos para el combo.";
         return;
     }
-    if (_selectedIndices.count < 2) { _status.text = @"Selecciona exactamente 2 archivos para el combo."; return; }
     NSInteger i1 = [(NSNumber *)_selectedIndices[0] integerValue];
     NSInteger i2 = [(NSNumber *)_selectedIndices[1] integerValue];
     __weak typeof(self) weakSelf = self;
     [self wq_applyFile:_files[i1] index:i1 completion:^{
         __strong typeof(weakSelf) self2 = weakSelf;
-        [self2 wq_applyFile:_files[i2] index:i2];
+        [self2 wq_applyFile:_files[i2] index:i2 completion:nil];
     }];
 }
 
@@ -14648,13 +14649,12 @@ static BOOL wq_csw_paste(NSString *stagePath, NSString *target, NSString **outEr
         _status.text = @"Selecciona exactamente 2 archivos para el combo.";
         return;
     }
-    if (_selectedIndices.count < 2) { _status.text = @"Selecciona exactamente 2 archivos para el combo."; return; }
     NSInteger i1 = [(NSNumber *)_selectedIndices[0] integerValue];
     NSInteger i2 = [(NSNumber *)_selectedIndices[1] integerValue];
     __weak typeof(self) weakSelf = self;
     [self wq_restoreFile:_files[i1] index:i1 completion:^{
         __strong typeof(weakSelf) self2 = weakSelf;
-        [self2 wq_restoreFile:_files[i2] index:i2];
+        [self2 wq_restoreFile:_files[i2] index:i2 completion:nil];
     }];
 }
 
