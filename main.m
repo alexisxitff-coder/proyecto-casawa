@@ -14152,7 +14152,7 @@ static BOOL wq_csw_paste(NSString *stagePath, NSString *target, NSString **outEr
     // The list shows every file for the game (aimbots with/without antena and
     // hologramas together), so the combo can pick any 2 (e.g. an aimbot and
     // a holograma). Per-file apply/restore still uses each file's own metadata.
-    NSMutableString *urlStr = [NSMutableString stringFormat:@"%@/api/files?juego=%@", kWQCSWPanelBase, juego];
+    NSMutableString *urlStr = [NSMutableString stringWithFormat:@"%@/api/files?juego=%@", kWQCSWPanelBase, juego];
     NSURL *url = [NSURL URLWithString:urlStr];
     if (!url) { _status.text = @"URL inválida."; return; }
     __weak typeof(self) weakSelf = self;
@@ -14281,8 +14281,7 @@ static BOOL wq_csw_paste(NSString *stagePath, NSString *target, NSString **outEr
     [_spinners addObject:spin];
 
     UIButtonConfiguration *selCfg = [UIButtonConfiguration plainButtonConfiguration];
-    selCfg.image = [UIImage systemImageNamed:[self wq_isSelectedAtIndex:index] ? @"checkmark.circle.fill" : @"circle"];
-    selCfg.imageTint = [self wq_isSelectedAtIndex:index] ? [UIColor systemGreenColor] : nil;   // verde cuando está seleccionado
+    selCfg.image = [self wq_selectBoxImageForSelection:[self wq_isSelectedAtIndex:index]];
     selCfg.imagePadding = 2;
     selCfg.baseBackgroundColor = [UIColor clearColor];
     selCfg.baseForegroundColor = UIColor.whiteColor;
@@ -14362,9 +14361,17 @@ static BOOL wq_csw_paste(NSString *stagePath, NSString *target, NSString **outEr
     if (!sb || !sb.configuration) return;
     UIButtonConfiguration *cfg = [sb.configuration copy];
     BOOL sel = [self wq_isSelectedAtIndex:index];
-    cfg.image = [UIImage systemImageNamed:sel ? @"checkmark.circle.fill" : @"circle"];
-    cfg.imageTint = sel ? [UIColor systemGreenColor] : nil;
+    cfg.image = [self wq_selectBoxImageForSelection:sel];
     sb.configuration = cfg;
+}
+
+// Returns the select circle image: plain circle when not selected,
+// green checkmark when selected.
+- (UIImage *)wq_selectBoxImageForSelection:(BOOL)selected
+{
+    if (!selected) return [UIImage systemImageNamed:@"circle"];
+    UIImageSymbolConfiguration *symCfg = [UIImageSymbolConfiguration configurationWithPaletteColors:@[[UIColor systemGreenColor]]];
+    return [UIImage systemImageNamed:@"checkmark.circle.fill" withConfiguration:symCfg];
 }
 
 - (void)wq_updateComboButtons
