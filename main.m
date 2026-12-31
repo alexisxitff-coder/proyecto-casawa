@@ -14486,10 +14486,15 @@ static BOOL wq_csw_paste(NSString *stagePath, NSString *target, NSString **outEr
     [stack addArrangedSubview:[self button:@"ELEGIR AIMBOT" action:@selector(chooseAimbot)]];
     _hologramLabel = [self label:@"Holograma: sin seleccionar"]; [stack addArrangedSubview:_hologramLabel];
     [stack addArrangedSubview:[self button:@"ELEGIR HOLOGRAMA" action:@selector(chooseHologram)]];
-    _status = [self label:@"Cargando opciones…"]; _status.numberOfLines = 0; [stack addArrangedSubview:_status];
+    _status = [self label:@"Cargando opciones…"]; _status.numberOfLines = 0;
+    _status.textColor = [UIColor colorWithWhite:1 alpha:.78];
+    _status.backgroundColor = [UIColor colorWithWhite:1 alpha:.055]; _status.layer.cornerRadius = 13; _status.layer.masksToBounds = YES;
+    [stack addArrangedSubview:_status];
     _applyButton = [self button:@"APLICAR COMBO" action:@selector(applyCombo)];
     [stack addArrangedSubview:_applyButton];
     _restoreButton = [self button:@"RESTAURAR ORIGINAL (AMBOS)" action:@selector(restoreCombo)];
+    [self setComboButton:_applyButton title:@"APLICAR COMBO" icon:@"bolt.fill" success:NO];
+    [self setComboButton:_restoreButton title:@"RESTAURAR ORIGINAL" icon:@"arrow.uturn.backward.circle.fill" success:NO];
     [stack addArrangedSubview:_restoreButton];
     [NSLayoutConstraint activateConstraints:@[
         [stack.topAnchor constraintEqualToAnchor:self.view.safeAreaLayoutGuide.topAnchor constant:24],
@@ -14505,12 +14510,31 @@ static BOOL wq_csw_paste(NSString *stagePath, NSString *target, NSString **outEr
 }
 - (UIButton *)button:(NSString *)title action:(SEL)action {
     UIButtonConfiguration *c = [UIButtonConfiguration filledButtonConfiguration];
-    c.title = title; c.baseBackgroundColor = [UIColor colorWithRed:.04 green:.32 blue:.72 alpha:1];
-    c.baseForegroundColor = UIColor.whiteColor; c.cornerStyle = UIButtonConfigurationCornerStyleLarge;
-    c.contentInsets = NSDirectionalEdgeInsetsMake(16, 14, 16, 14);
+    c.title = title;
+    c.image = [UIImage systemImageNamed:[title containsString:@"ORIGINAL"] ? @"arrow.uturn.backward.circle.fill" : ([title containsString:@"ELEGIR"] ? @"folder.fill" : @"bolt.fill")];
+    c.imagePadding = 9; c.imagePlacement = NSDirectionalRectEdgeLeading;
+    c.baseBackgroundColor = [UIColor colorWithRed:0.006 green:0.025 blue:0.060 alpha:0.98];
+    c.baseForegroundColor = [UIColor colorWithRed:.91 green:.97 blue:1 alpha:1];
+    c.cornerStyle = UIButtonConfigurationCornerStyleLarge;
+    c.contentInsets = NSDirectionalEdgeInsetsMake(17, 20, 17, 20);
+    c.titleTextAttributesTransformer = ^NSDictionary<NSAttributedStringKey,id> *(NSDictionary<NSAttributedStringKey,id> *incoming) {
+        NSMutableDictionary *attrs = [incoming mutableCopy]; attrs[NSFontAttributeName] = [UIFont systemFontOfSize:16 weight:UIFontWeightBold]; return attrs;
+    };
     UIButton *b = [UIButton buttonWithConfiguration:c primaryAction:nil];
+    b.layer.cornerRadius = 20; b.layer.borderWidth = 1.5;
+    b.layer.borderColor = [UIColor colorWithRed:.45 green:.80 blue:1 alpha:.88].CGColor;
+    b.layer.shadowColor = [UIColor colorWithRed:.08 green:.48 blue:.98 alpha:.45].CGColor;
+    b.layer.shadowOpacity = .32; b.layer.shadowRadius = 9; b.layer.shadowOffset = CGSizeMake(0,4);
     [b addTarget:self action:action forControlEvents:UIControlEventTouchUpInside];
+    [b.heightAnchor constraintGreaterThanOrEqualToConstant:54].active = YES;
     return b;
+}
+- (void)setComboButton:(UIButton *)button title:(NSString *)title icon:(NSString *)icon success:(BOOL)success {
+    UIButtonConfiguration *cfg = [button.configuration copy];
+    cfg.title = title; cfg.image = [UIImage systemImageNamed:icon]; cfg.imagePadding = 9;
+    cfg.baseBackgroundColor = success ? [UIColor colorWithRed:.10 green:.72 blue:.34 alpha:1] : [UIColor colorWithRed:.006 green:.025 blue:.060 alpha:.98];
+    cfg.baseForegroundColor = UIColor.whiteColor; button.configuration = cfg;
+    button.layer.borderColor = (success ? [UIColor colorWithRed:.35 green:1 blue:.58 alpha:1] : [UIColor colorWithRed:.45 green:.80 blue:1 alpha:.88]).CGColor;
 }
 - (void)loadOptions {
     NSString *game = self.serverGame;
@@ -14554,6 +14578,10 @@ static BOOL wq_csw_paste(NSString *stagePath, NSString *target, NSString **outEr
         [a addAction:[UIAlertAction actionWithTitle:[name stringByAppendingString:sub] style:UIAlertActionStyleDefault handler:^(__unused UIAlertAction *x) {
             if (aim) { self->_selectedAimbot = f; self->_aimbotSub = f[@"_comboSub"]; self->_aimbotLabel.text = [@"Aimbot: " stringByAppendingString:name]; }
             else { self->_selectedHologram = f; self->_hologramLabel.text = [@"Holograma: " stringByAppendingString:name]; }
+            [self setComboButton:self->_applyButton title:@"APLICAR COMBO" icon:@"bolt.fill" success:NO];
+            [self setComboButton:self->_restoreButton title:@"RESTAURAR ORIGINAL" icon:@"arrow.uturn.backward.circle.fill" success:NO];
+            self->_status.textColor = [UIColor colorWithWhite:1 alpha:.78];
+            self->_status.text = @"Selección actualizada. Pulsa Aplicar Combo para instalar ambos archivos.";
         }]];
     }
     [a addAction:[UIAlertAction actionWithTitle:@"Cancelar" style:UIAlertActionStyleCancel handler:nil]];
@@ -14631,8 +14659,21 @@ static BOOL wq_csw_paste(NSString *stagePath, NSString *target, NSString **outEr
         dispatch_async(dispatch_get_main_queue(), ^{
             __strong typeof(weakSelf) self=weakSelf; if(!self)return;
             self->_busy=NO; self->_applyButton.enabled=YES; self->_restoreButton.enabled=YES;
-            self->_status.text = first && second ? (restore ? @"Original restaurado para ambos archivos ✓" : @"Combo aplicado correctamente ✓")
-                : [NSString stringWithFormat:@"%@ Falló: %@", first ? @"El primer archivo se procesó, pero el segundo no.":@"No se pudo completar el primer archivo.", err ?: @"error desconocido"];
+            if (first && second) {
+                if (restore) {
+                    [self setComboButton:self->_restoreButton title:@"ORIGINAL RESTAURADO ✓" icon:@"checkmark.circle.fill" success:YES];
+                    [self setComboButton:self->_applyButton title:@"APLICAR COMBO" icon:@"bolt.fill" success:NO];
+                    self->_status.text = @"✓ ORIGINAL RESTAURADO\nLos dos archivos volvieron a su estado original.";
+                } else {
+                    [self setComboButton:self->_applyButton title:@"COMBO APLICADO ✓" icon:@"checkmark.circle.fill" success:YES];
+                    [self setComboButton:self->_restoreButton title:@"RESTAURAR ORIGINAL" icon:@"arrow.uturn.backward.circle.fill" success:NO];
+                    self->_status.text = @"✓ COMBO APLICADO CORRECTAMENTE\nAimbot y Holograma se instalaron en sus respectivas rutas.";
+                }
+                self->_status.textColor = [UIColor colorWithRed:.35 green:1 blue:.58 alpha:1];
+            } else {
+                self->_status.textColor = [UIColor colorWithRed:1 green:.48 blue:.42 alpha:1];
+                self->_status.text = [NSString stringWithFormat:@"✕ %@ Falló: %@", first ? @"El primer archivo se procesó, pero el segundo no.":@"No se pudo completar el primer archivo.", err ?: @"error desconocido"];
+            }
         });
     });
 }
