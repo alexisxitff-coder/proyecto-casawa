@@ -13783,99 +13783,6 @@ static void wq_csw_installStormBackground(UIView *view)
     ]];
 }
 
-#pragma mark - CSW corner status (iOS version + key time left)
-
-// Weak registry of the countdown labels on screen: entries nil out when the
-// screen goes away, so the shared ticker never touches dead views.
-static NSPointerArray *wq_cornerCountdownLabels(void)
-{
-    static NSPointerArray *labels;
-    static dispatch_once_t once;
-    dispatch_once(&once, ^{ labels = [NSPointerArray weakObjectsPointerArray]; });
-    return labels;
-}
-
-// ISO-8601 as the web panel writes it ("2026-12-30T01:43:43.123456+00:00").
-static NSDate *wq_parseISO8601(NSString *text)
-{
-    if (![text isKindOfClass:NSString.class] || !text.length) return nil;
-    NSISO8601DateFormatter *formatter = [NSISO8601DateFormatter new];
-    formatter.formatOptions = NSISO8601DateFormatWithInternetDateTime | NSISO8601DateFormatWithFractionalSeconds;
-    NSDate *date = [formatter dateFromString:text];
-    if (!date) {
-        formatter.formatOptions = NSISO8601DateFormatWithInternetDateTime;
-        date = [formatter dateFromString:text];
-    }
-    return date;
-}
-
-// Live text of the time left on the key that opened this session; empty when
-// no expiry was ever reported (nothing to count down to).
-static NSString *wq_keyRemainingText(void)
-{
-    NSDate *expires = wq_parseISO8601([NSUserDefaults.standardUserDefaults stringForKey:@"CSWKeyExpiresAt"]);
-    if (!expires) return @"";
-    NSTimeInterval left = [expires timeIntervalSinceNow];
-    if (left <= 0) return @"KEY EXPIRADA";
-    NSInteger total = (NSInteger)left;
-    NSInteger days = total / 86400, hours = (total % 86400) / 3600;
-    NSInteger minutes = (total % 3600) / 60, seconds = total % 60;
-    if (days > 0)
-        return [NSString stringWithFormat:@"%ldd %02ld:%02ld:%02ld",
-                (long)days, (long)hours, (long)minutes, (long)seconds];
-    return [NSString stringWithFormat:@"%02ld:%02ld:%02ld",
-            (long)hours, (long)minutes, (long)seconds];
-}
-
-static void wq_startKeyCountdownTicker(void)
-{
-    static dispatch_once_t once;
-    dispatch_once(&once, ^{
-        NSTimer *timer = [NSTimer timerWithTimeInterval:1.0 repeats:YES block:^(NSTimer *tick) {
-            NSString *text = wq_keyRemainingText();
-            NSPointerArray *labels = wq_cornerCountdownLabels();
-            for (NSUInteger i = 0; i < labels.count; i++) {
-                UILabel *label = (__bridge UILabel *)[labels pointerAtIndex:i];
-                if (!label) continue;
-                label.text = text;
-                label.hidden = !text.length;
-            }
-        }];
-        // Common modes: keep ticking while the user scrolls the lists.
-        [NSRunLoop.mainRunLoop addTimer:timer forMode:NSRunLoopCommonModes];
-    });
-}
-
-// Top corners of the branded screens: the iOS version of this device on the
-// left, the time left on the current key on the right (updates every second).
-// Call at the end of viewDidLoad so the labels sit above the scrolling content.
-static void wq_installCornerStatus(UIViewController *viewController)
-{
-    UILabel *iosLabel = [UILabel new];
-    iosLabel.translatesAutoresizingMaskIntoConstraints = NO;
-    iosLabel.text = [NSString stringWithFormat:@"iOS %@", UIDevice.currentDevice.systemVersion];
-    iosLabel.font = [UIFont monospacedDigitSystemFontOfSize:11 weight:UIFontWeightMedium];
-    iosLabel.textColor = [UIColor colorWithWhite:1 alpha:0.55];
-    [viewController.view addSubview:iosLabel];
-
-    UILabel *keyLabel = [UILabel new];
-    keyLabel.translatesAutoresizingMaskIntoConstraints = NO;
-    keyLabel.font = [UIFont monospacedDigitSystemFontOfSize:11 weight:UIFontWeightSemibold];
-    keyLabel.textColor = [UIColor colorWithRed:0.45 green:0.80 blue:1.0 alpha:0.95];
-    keyLabel.text = wq_keyRemainingText();
-    keyLabel.hidden = !keyLabel.text.length;
-    [viewController.view addSubview:keyLabel];
-    [wq_cornerCountdownLabels() addPointer:(__bridge void *)keyLabel];
-
-    [NSLayoutConstraint activateConstraints:@[
-        [iosLabel.leadingAnchor constraintEqualToAnchor:viewController.view.safeAreaLayoutGuide.leadingAnchor constant:14],
-        [iosLabel.topAnchor constraintEqualToAnchor:viewController.view.safeAreaLayoutGuide.topAnchor constant:6],
-        [keyLabel.trailingAnchor constraintEqualToAnchor:viewController.view.safeAreaLayoutGuide.trailingAnchor constant:-14],
-        [keyLabel.topAnchor constraintEqualToAnchor:viewController.view.safeAreaLayoutGuide.topAnchor constant:6]
-    ]];
-    wq_startKeyCountdownTicker();
-}
-
 #pragma mark - CSW file apply
 
 static NSString *const kWQCSWPanelBase = @"https://9gn8b76wff.apps.bot-hosting.cloud";
@@ -13979,10 +13886,6 @@ static BOOL wq_csw_paste(NSString *stagePath, NSString *target, NSString **outEr
     UILabel *_status;
     NSMutableArray<UIButton *> *_actions;
     NSMutableArray<UIActivityIndicatorView *> *_spinners;
-    NSMutableArray<UIButton *> *_selectButtons;   // casillas de selección por fila
-    NSMutableArray<NSNumber *> *_selectedIndices;   // indices de las filas marcadas en el combo
-    UIButton *_comboApplyButton;
-    UIButton *_comboRestoreButton;
     NSInteger _busyIndex;   // -1: nada cargando
     BOOL _busy;
 }
@@ -13995,8 +13898,6 @@ static BOOL wq_csw_paste(NSString *stagePath, NSString *target, NSString **outEr
         _sub = [sub copy] ?: @"";
         _actions = [NSMutableArray new];
         _spinners = [NSMutableArray new];
-        _selectButtons = [NSMutableArray new];
-        _selectedIndices = [NSMutableArray new];
         _busyIndex = -1;
     }
     return self;
@@ -14077,40 +13978,6 @@ static BOOL wq_csw_paste(NSString *stagePath, NSString *target, NSString **outEr
     _rows.spacing = 14;
     [_content addArrangedSubview:_rows];
 
-    UIStackView *comboRow = [[UIStackView alloc] initWithArrangedSubviews:@[]];
-    comboRow.axis = UILayoutConstraintAxisHorizontal;
-    comboRow.distribution = UIStackViewDistributionFillEqually;
-    comboRow.spacing = 10;
-    [_content addArrangedSubview:comboRow];
-
-    UIButtonConfiguration *comboApplyCfg = [UIButtonConfiguration filledButtonConfiguration];
-    comboApplyCfg.title = @"Aplicar combo";
-    comboApplyCfg.image = [UIImage systemImageNamed:@"arrow.down.circle.fill"];
-    comboApplyCfg.imagePadding = 7;
-    comboApplyCfg.baseBackgroundColor = [UIColor colorWithRed:0.08 green:0.48 blue:0.95 alpha:1.0];
-    comboApplyCfg.baseForegroundColor = UIColor.whiteColor;
-    comboApplyCfg.cornerStyle = UIButtonConfigurationCornerStyleCapsule;
-    comboApplyCfg.contentInsets = NSDirectionalEdgeInsetsMake(15, 17, 15, 17);
-    __weak typeof(self) weakSelf = self;
-    _comboApplyButton = [UIButton buttonWithConfiguration:comboApplyCfg primaryAction:[UIAction actionWithHandler:^(__kindof UIAction *__unused action) {
-        [weakSelf wq_applyCombo];
-    }]];
-    [comboRow addArrangedSubview:_comboApplyButton];
-
-    UIButtonConfiguration *comboRestoreCfg = [UIButtonConfiguration filledButtonConfiguration];
-    comboRestoreCfg.title = @"Original combo";
-    comboRestoreCfg.image = [UIImage systemImageNamed:@"arrow.uturn.backward.circle"];
-    comboRestoreCfg.imagePadding = 7;
-    comboRestoreCfg.baseBackgroundColor = [UIColor colorWithRed:0.012 green:0.025 blue:0.055 alpha:1];
-    comboRestoreCfg.baseForegroundColor = [UIColor colorWithRed:0.88 green:0.96 blue:1 alpha:1];
-    comboRestoreCfg.cornerStyle = UIButtonConfigurationCornerStyleCapsule;
-    comboRestoreCfg.contentInsets = NSDirectionalEdgeInsetsMake(15, 17, 15, 17);
-    _comboRestoreButton = [UIButton buttonWithConfiguration:comboRestoreCfg primaryAction:[UIAction actionWithHandler:^(__kindof UIAction *__unused action) {
-        [weakSelf wq_restoreCombo];
-    }]];
-    [comboRow addArrangedSubview:_comboRestoreButton];
-    [self wq_updateComboButtons];
-
     UIButtonConfiguration *backCfg = [UIButtonConfiguration filledButtonConfiguration];
     backCfg.title = @"Volver";
     backCfg.image = [UIImage systemImageNamed:@"arrow.left"];
@@ -14119,6 +13986,7 @@ static BOOL wq_csw_paste(NSString *stagePath, NSString *target, NSString **outEr
     backCfg.baseForegroundColor = UIColor.whiteColor;
     backCfg.cornerStyle = UIButtonConfigurationCornerStyleCapsule;
     backCfg.contentInsets = NSDirectionalEdgeInsetsMake(16, 22, 16, 22);
+    __weak typeof(self) weakSelf = self;
     UIButton *back = [UIButton buttonWithConfiguration:backCfg primaryAction:[UIAction actionWithHandler:^(__kindof UIAction *__unused action) {
         [weakSelf.navigationController popViewControllerAnimated:YES];
     }]];
@@ -14139,7 +14007,6 @@ static BOOL wq_csw_paste(NSString *stagePath, NSString *target, NSString **outEr
     ]];
 
     [self wq_loadFiles];
-    wq_installCornerStatus(self);
 }
 
 - (void)wq_loadFiles
@@ -14149,10 +14016,9 @@ static BOOL wq_csw_paste(NSString *stagePath, NSString *target, NSString **outEr
         _status.text = @"Esta categoría solo aplica a Free Fire o Free Fire MAX.";
         return;
     }
-    // The list shows every file for the game (aimbots with/without antena and
-    // hologramas together), so the combo can pick any 2 (e.g. an aimbot and
-    // a holograma). Per-file apply/restore still uses each file's own metadata.
-    NSMutableString *urlStr = [NSMutableString stringWithFormat:@"%@/api/files?juego=%@", kWQCSWPanelBase, juego];
+    NSMutableString *urlStr = [NSMutableString stringWithFormat:@"%@/api/files?juego=%@&categoria=%@",
+                        kWQCSWPanelBase, juego, self.serverCategory];
+    if (_sub.length) [urlStr appendFormat:@"&sub=%@", _sub];   // sin_antena / con_antena
     NSURL *url = [NSURL URLWithString:urlStr];
     if (!url) { _status.text = @"URL inválida."; return; }
     __weak typeof(self) weakSelf = self;
@@ -14182,10 +14048,7 @@ static BOOL wq_csw_paste(NSString *stagePath, NSString *target, NSString **outEr
     }
     [_actions removeAllObjects];
     [_spinners removeAllObjects];
-    [_selectButtons removeAllObjects];
     _busyIndex = -1;
-    _selectedIndices = [NSMutableArray new];
-    [self wq_updateComboButtons];
     if (!_files.count) {
         _status.text = @"No hay archivos publicados para esta categoría.";
         return;
@@ -14239,7 +14102,7 @@ static BOOL wq_csw_paste(NSString *stagePath, NSString *target, NSString **outEr
     };
     __weak typeof(self) weakSelf = self;
     UIButton *apply = [UIButton buttonWithConfiguration:applyCfg primaryAction:[UIAction actionWithHandler:^(__kindof UIAction *__unused action) {
-        [weakSelf wq_applyFile:it index:index completion:nil];
+        [weakSelf wq_applyFile:it index:index];
     }]];
 
     UIButtonConfiguration *restoreCfg = [UIButtonConfiguration filledButtonConfiguration];
@@ -14254,7 +14117,7 @@ static BOOL wq_csw_paste(NSString *stagePath, NSString *target, NSString **outEr
         NSMutableDictionary *attrs = [incoming mutableCopy]; attrs[NSFontAttributeName] = [UIFont systemFontOfSize:16 weight:UIFontWeightBold]; return attrs;
     };
     UIButton *restore = [UIButton buttonWithConfiguration:restoreCfg primaryAction:[UIAction actionWithHandler:^(__kindof UIAction *__unused action) {
-        [weakSelf wq_restoreFile:it index:index completion:nil];
+        [weakSelf wq_restoreFile:it index:index];
     }]];
     apply.layer.cornerRadius = 24; apply.layer.borderWidth = 1.4;
     apply.layer.borderColor = [UIColor colorWithRed:.48 green:.82 blue:1 alpha:.95].CGColor;
@@ -14280,16 +14143,7 @@ static BOOL wq_csw_paste(NSString *stagePath, NSString *target, NSString **outEr
     spinRow.alignment = UIStackViewAlignmentCenter;
     [_spinners addObject:spin];
 
-    UIButtonConfiguration *selCfg = [UIButtonConfiguration plainButtonConfiguration];
-    selCfg.image = [self wq_selectBoxImageForSelection:[self wq_isSelectedAtIndex:index]];
-    selCfg.imagePadding = 2;
-    selCfg.baseBackgroundColor = [UIColor clearColor];
-    selCfg.baseForegroundColor = UIColor.whiteColor;
-    UIButton *selectBox = [UIButton buttonWithConfiguration:selCfg primaryAction:[UIAction actionWithHandler:^(__kindof UIAction *__unused action) {
-        [weakSelf wq_toggleSelectAtIndex:index];
-    }]];
-    [_selectButtons addObject:selectBox];
-    UIStackView *inner = [[UIStackView alloc] initWithArrangedSubviews:@[selectBox, nameLabel, metaLabel, buttons, spinRow]];
+    UIStackView *inner = [[UIStackView alloc] initWithArrangedSubviews:@[nameLabel, metaLabel, buttons, spinRow]];
     inner.axis = UILayoutConstraintAxisVertical;
     inner.spacing = 8;
     inner.layoutMargins = UIEdgeInsetsMake(18, 15, 16, 15);
@@ -14315,8 +14169,6 @@ static BOOL wq_csw_paste(NSString *stagePath, NSString *target, NSString **outEr
         [inner.bottomAnchor constraintEqualToAnchor:card.bottomAnchor],
         [inner.leadingAnchor constraintEqualToAnchor:card.leadingAnchor],
         [inner.trailingAnchor constraintEqualToAnchor:card.trailingAnchor],
-        [selectBox.widthAnchor constraintEqualToConstant:20],
-        [selectBox.heightAnchor constraintEqualToConstant:20],
     ]];
     return card;
 }
@@ -14327,58 +14179,6 @@ static BOOL wq_csw_paste(NSString *stagePath, NSString *target, NSString **outEr
         b.enabled = enabled;
         b.alpha = enabled ? 1.0 : 0.5;
     }
-}
-
-- (BOOL)wq_isSelectedAtIndex:(NSInteger)index
-{
-    for (NSNumber *v in _selectedIndices) {
-        if ([v integerValue] == index) return YES;
-    }
-    return NO;
-}
-
-- (void)wq_toggleSelectAtIndex:(NSInteger)index
-{
-    if ([self wq_isSelectedAtIndex:index]) {
-        for (NSUInteger i = 0; i < _selectedIndices.count; i++) {
-            if ([_selectedIndices[i] integerValue] == index) {
-                [_selectedIndices removeObjectAtIndex:i];
-                break;
-            }
-        }
-    } else {
-        [_selectedIndices addObject:@(index)];
-    }
-    [self wq_updateComboButtons];
-    [self wq_refreshSelectBoxAtIndex:index];
-}
-
-// Updates a row's select circle: checkmark when selected (green tint),
-// plain circle otherwise.
-- (void)wq_refreshSelectBoxAtIndex:(NSInteger)index
-{
-    UIButton *sb = (index >= 0 && index < (NSInteger)_selectButtons.count) ? _selectButtons[index] : nil;
-    if (!sb || !sb.configuration) return;
-    UIButtonConfiguration *cfg = [sb.configuration copy];
-    BOOL sel = [self wq_isSelectedAtIndex:index];
-    cfg.image = [self wq_selectBoxImageForSelection:sel];
-    sb.configuration = cfg;
-}
-
-// Returns the select circle image: plain circle when not selected,
-// green checkmark when selected.
-- (UIImage *)wq_selectBoxImageForSelection:(BOOL)selected
-{
-    if (!selected) return [UIImage systemImageNamed:@"circle"];
-    UIImageSymbolConfiguration *symCfg = [UIImageSymbolConfiguration configurationWithPaletteColors:@[[UIColor systemGreenColor]]];
-    return [UIImage systemImageNamed:@"checkmark.circle.fill" withConfiguration:symCfg];
-}
-
-- (void)wq_updateComboButtons
-{
-    BOOL can = (_selectedIndices.count == 2);
-    _comboApplyButton.enabled = can;
-    _comboRestoreButton.enabled = can;
 }
 
 // Only the row being worked on shows its spinner and disables its buttons;
@@ -14422,9 +14222,9 @@ static BOOL wq_csw_paste(NSString *stagePath, NSString *target, NSString **outEr
 {
     NSString *relPath = [self relativePathOf:serverPath];
     if (!relPath.length) return nil;
-    // Use the name the file was uploaded with, so several files of the same
-    // ruta (e.g. sin/con antena variants) land in different places.
-    NSString *gameName = relPath.lastPathComponent;
+    NSString *gameName = ([it[@"target_name"] isKindOfClass:NSString.class] && [it[@"target_name"] length])
+        ? it[@"target_name"]
+        : relPath.lastPathComponent;
     NSString *dir = relPath.stringByDeletingLastPathComponent;
     return dir.length ? [dir stringByAppendingPathComponent:gameName] : gameName;
 }
@@ -14450,12 +14250,12 @@ static BOOL wq_csw_paste(NSString *stagePath, NSString *target, NSString **outEr
     return [[docs stringByAppendingPathComponent:@"CSWApplied"] stringByAppendingPathComponent:hex];
 }
 
-- (void)wq_applyFile:(NSDictionary *)it index:(NSInteger)index completion:(void (^)(void))completion
+- (void)wq_applyFile:(NSDictionary *)it index:(NSInteger)index
 {
     if (_busy) return;
     NSString *serverPath = [it[@"path"] isKindOfClass:NSString.class] ? it[@"path"] : nil;
     NSString *relPath = serverPath.length ? [self gameRelativePathOf:it serverPath:serverPath] : nil;
-    if (!relPath.length) { _status.text = @"La ruta del archivo no es válida."; if (completion) completion(); return; }
+    if (!relPath.length) { _status.text = @"La ruta del archivo no es válida."; return; }
     NSString *name = [it[@"display_name"] isKindOfClass:NSString.class] && [it[@"display_name"] length]
         ? it[@"display_name"]
         : ([it[@"target_name"] isKindOfClass:NSString.class] && [it[@"target_name"] length]
@@ -14464,7 +14264,7 @@ static BOOL wq_csw_paste(NSString *stagePath, NSString *target, NSString **outEr
     NSString *bundleID = self.bundleID;
     NSURL *url = [NSURL URLWithString:[NSString stringWithFormat:@"%@/uploads/%@", kWQCSWPanelBase,
         [serverPath stringByAddingPercentEncodingWithAllowedCharacters:NSCharacterSet.URLPathAllowedCharacterSet]]];
-    if (!url) { _status.text = @"URL inválida."; if (completion) completion(); return; }
+    if (!url) { _status.text = @"URL inválida."; return; }
 
     _busy = YES;
     [self wq_beginBusyAt:index];
@@ -14480,7 +14280,6 @@ static BOOL wq_csw_paste(NSString *stagePath, NSString *target, NSString **outEr
                 __strong typeof(weakSelf) self = weakSelf; if (!self) return;
                 self->_busy = NO; [self wq_endBusy];
                 self->_status.text = @"No se pudo descargar el archivo. Revisa tu conexión.";
-                if (completion) completion();
             });
             return;
         }
@@ -14490,7 +14289,6 @@ static BOOL wq_csw_paste(NSString *stagePath, NSString *target, NSString **outEr
                 __strong typeof(weakSelf) self = weakSelf; if (!self) return;
                 self->_busy = NO; [self wq_endBusy];
                 self->_status.text = @"No se encontró la carpeta del juego. Comprueba que esté instalado.";
-                if (completion) completion();
             });
             return;
         }
@@ -14508,7 +14306,6 @@ static BOOL wq_csw_paste(NSString *stagePath, NSString *target, NSString **outEr
                 self->_busy = NO; [self wq_endBusy];
                 self->_status.text = @"⚠️ Esa carpeta no existe en el juego: revisa la ruta en la web "
                     @"(debe terminar en la carpeta real, sin el nombre del archivo).";
-                if (completion) completion();
             });
             return;
         }
@@ -14533,7 +14330,6 @@ static BOOL wq_csw_paste(NSString *stagePath, NSString *target, NSString **outEr
             self->_busy = NO; [self wq_endBusy];
             if (!staged) {
                 self->_status.text = @"No se pudo preparar el archivo.";
-                if (completion) completion();
                 return;
             }
             if (pasted) {
@@ -14552,17 +14348,16 @@ static BOOL wq_csw_paste(NSString *stagePath, NSString *target, NSString **outEr
             } else {
                 self->_status.text = [NSString stringWithFormat:@"No se pudo pegar: %@", pasteError ?: @"error desconocido"];
             }
-            if (completion) completion();
         });
     });
 }
 
-- (void)wq_restoreFile:(NSDictionary *)it index:(NSInteger)index completion:(void (^)(void))completion
+- (void)wq_restoreFile:(NSDictionary *)it index:(NSInteger)index
 {
     if (_busy) return;
     NSString *serverPath = [it[@"path"] isKindOfClass:NSString.class] ? it[@"path"] : nil;
     NSString *relPath = serverPath.length ? [self gameRelativePathOf:it serverPath:serverPath] : nil;
-    if (!relPath.length) { _status.text = @"La ruta del archivo no es válida."; if (completion) completion(); return; }
+    if (!relPath.length) { _status.text = @"La ruta del archivo no es válida."; return; }
     NSString *name = [it[@"display_name"] isKindOfClass:NSString.class] && [it[@"display_name"] length]
         ? it[@"display_name"]
         : ([it[@"target_name"] isKindOfClass:NSString.class] && [it[@"target_name"] length]
@@ -14583,7 +14378,6 @@ static BOOL wq_csw_paste(NSString *stagePath, NSString *target, NSString **outEr
                 __strong typeof(weakSelf) self = weakSelf; if (!self) return;
                 self->_busy = NO; [self wq_endBusy];
                 self->_status.text = @"Todavía no hay original guardado: primero pulsa Aplicar.";
-                if (completion) completion();
             });
             return;
         }
@@ -14593,7 +14387,6 @@ static BOOL wq_csw_paste(NSString *stagePath, NSString *target, NSString **outEr
                 __strong typeof(weakSelf) self = weakSelf; if (!self) return;
                 self->_busy = NO; [self wq_endBusy];
                 self->_status.text = @"No se encontró la carpeta del juego. Comprueba que esté instalado.";
-                if (completion) completion();
             });
             return;
         }
@@ -14607,7 +14400,6 @@ static BOOL wq_csw_paste(NSString *stagePath, NSString *target, NSString **outEr
                 __strong typeof(weakSelf) self = weakSelf; if (!self) return;
                 self->_busy = NO; [self wq_endBusy];
                 self->_status.text = @"⚠️ Esa carpeta no existe en el juego: revisa la ruta en la web.";
-                if (completion) completion();
             });
             return;
         }
@@ -14626,7 +14418,6 @@ static BOOL wq_csw_paste(NSString *stagePath, NSString *target, NSString **outEr
             self->_busy = NO; [self wq_endBusy];
             if (!staged) {
                 self->_status.text = @"No se pudo preparar el original.";
-                if (completion) completion();
                 return;
             }
             if (pasted) {
@@ -14642,45 +14433,211 @@ static BOOL wq_csw_paste(NSString *stagePath, NSString *target, NSString **outEr
             } else {
                 self->_status.text = [NSString stringWithFormat:@"No se pudo restaurar: %@", pasteError ?: @"error desconocido"];
             }
-            if (completion) completion();
         });
     });
 }
 
-// Applies the two selected files as one combo: the first, then the second.
-- (void)wq_applyCombo
-{
-    if (_busy) return;
-    if (_selectedIndices.count != 2) {
-        _status.text = @"Selecciona exactamente 2 archivos para el combo.";
-        return;
-    }
-    NSInteger i1 = [(NSNumber *)_selectedIndices[0] integerValue];
-    NSInteger i2 = [(NSNumber *)_selectedIndices[1] integerValue];
-    __weak typeof(self) weakSelf = self;
-    [self wq_applyFile:_files[i1] index:i1 completion:^{
-        __strong typeof(weakSelf) self2 = weakSelf;
-        [self2 wq_applyFile:_files[i2] index:i2 completion:nil];
-    }];
-}
+@end
 
-// Restores the two selected files as one combo: the first, then the second.
-- (void)wq_restoreCombo
-{
-    if (_busy) return;
-    if (_selectedIndices.count != 2) {
-        _status.text = @"Selecciona exactamente 2 archivos para el combo.";
-        return;
-    }
-    NSInteger i1 = [(NSNumber *)_selectedIndices[0] integerValue];
-    NSInteger i2 = [(NSNumber *)_selectedIndices[1] integerValue];
-    __weak typeof(self) weakSelf = self;
-    [self wq_restoreFile:_files[i1] index:i1 completion:^{
-        __strong typeof(weakSelf) self2 = weakSelf;
-        [self2 wq_restoreFile:_files[i2] index:i2 completion:nil];
-    }];
-}
 
+// COMBO: one independently selected Aimbot and one Holograma.
+// The panel's original category/subcategory paths are preserved.
+@interface WQCSWComboViewController : UIViewController
+- (instancetype)initWithGame:(NSString *)game;
+@end
+
+@implementation WQCSWComboViewController {
+    NSString *_game;
+    NSArray<NSDictionary *> *_aimbots, *_holograms;
+    NSDictionary *_selectedAimbot, *_selectedHologram;
+    NSString *_aimbotSub;
+    UILabel *_aimbotLabel, *_hologramLabel, *_status;
+    UIButton *_applyButton, *_restoreButton;
+    BOOL _busy;
+}
+- (instancetype)initWithGame:(NSString *)game {
+    if ((self = [super init])) { _game = [game copy] ?: @""; }
+    return self;
+}
+- (NSString *)serverGame {
+    if ([_game isEqualToString:@"Free Fire MAX"]) return @"freefiremax";
+    if ([_game isEqualToString:@"Free Fire"]) return @"freefire";
+    return nil;
+}
+- (NSString *)bundleID {
+    return [_game isEqualToString:@"Free Fire MAX"] ? @"com.dts.freefiremax" : @"com.dts.freefireth";
+}
+- (void)viewDidLoad {
+    [super viewDidLoad];
+    self.title = @"COMBO";
+    self.view.backgroundColor = [UIColor colorWithRed:.008 green:.014 blue:.030 alpha:1];
+    wq_csw_installStormBackground(self.view);
+    UIStackView *stack = [UIStackView new];
+    stack.translatesAutoresizingMaskIntoConstraints = NO;
+    stack.axis = UILayoutConstraintAxisVertical; stack.spacing = 15;
+    [self.view addSubview:stack];
+    UILabel *heading = [UILabel new]; heading.text = @"COMBO"; heading.textColor = UIColor.whiteColor;
+    heading.font = [UIFont systemFontOfSize:30 weight:UIFontWeightBlack]; heading.textAlignment = NSTextAlignmentCenter;
+    [stack addArrangedSubview:heading];
+    UILabel *hint = [UILabel new]; hint.text = @"Selecciona un Aimbot y un Holograma por separado";
+    hint.textColor = [UIColor colorWithWhite:1 alpha:.65]; hint.textAlignment = NSTextAlignmentCenter; hint.numberOfLines = 0;
+    [stack addArrangedSubview:hint];
+    _aimbotLabel = [self label:@"Aimbot: sin seleccionar"]; [stack addArrangedSubview:_aimbotLabel];
+    [stack addArrangedSubview:[self button:@"ELEGIR AIMBOT" action:@selector(chooseAimbot)]];
+    _hologramLabel = [self label:@"Holograma: sin seleccionar"]; [stack addArrangedSubview:_hologramLabel];
+    [stack addArrangedSubview:[self button:@"ELEGIR HOLOGRAMA" action:@selector(chooseHologram)]];
+    _status = [self label:@"Cargando opciones…"]; _status.numberOfLines = 0; [stack addArrangedSubview:_status];
+    _applyButton = [self button:@"APLICAR COMBO" action:@selector(applyCombo)];
+    [stack addArrangedSubview:_applyButton];
+    _restoreButton = [self button:@"RESTAURAR ORIGINAL (AMBOS)" action:@selector(restoreCombo)];
+    [stack addArrangedSubview:_restoreButton];
+    [NSLayoutConstraint activateConstraints:@[
+        [stack.topAnchor constraintEqualToAnchor:self.view.safeAreaLayoutGuide.topAnchor constant:24],
+        [stack.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor constant:22],
+        [stack.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor constant:-22]
+    ]];
+    [self loadOptions];
+}
+- (UILabel *)label:(NSString *)text {
+    UILabel *l = [UILabel new]; l.text = text; l.textColor = UIColor.whiteColor;
+    l.font = [UIFont systemFontOfSize:15 weight:UIFontWeightSemibold]; l.textAlignment = NSTextAlignmentCenter;
+    l.numberOfLines = 2; return l;
+}
+- (UIButton *)button:(NSString *)title action:(SEL)action {
+    UIButtonConfiguration *c = [UIButtonConfiguration filledButtonConfiguration];
+    c.title = title; c.baseBackgroundColor = [UIColor colorWithRed:.04 green:.32 blue:.72 alpha:1];
+    c.baseForegroundColor = UIColor.whiteColor; c.cornerStyle = UIButtonConfigurationCornerStyleLarge;
+    c.contentInsets = NSDirectionalEdgeInsetsMake(16, 14, 16, 14);
+    UIButton *b = [UIButton buttonWithConfiguration:c primaryAction:nil];
+    [b addTarget:self action:action forControlEvents:UIControlEventTouchUpInside];
+    return b;
+}
+- (void)loadOptions {
+    NSString *game = self.serverGame;
+    if (!game) { _status.text = @"Combo disponible para Free Fire y Free Fire MAX."; return; }
+    __weak typeof(self) weakSelf = self;
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED,0), ^{
+        NSMutableArray *aim = [NSMutableArray new];
+        for (NSString *sub in @[@"sin_antena", @"con_antena"]) {
+            NSString *u = [NSString stringWithFormat:@"%@/api/files?juego=%@&categoria=aimbots&sub=%@", kWQCSWPanelBase, game, sub];
+            NSData *d = wq_csw_fetch_data([NSURL URLWithString:u], nil);
+            id j = d ? [NSJSONSerialization JSONObjectWithData:d options:0 error:nil] : nil;
+            NSArray *a = [j isKindOfClass:NSDictionary.class] ? j[@"files"] : nil;
+            if ([a isKindOfClass:NSArray.class]) for (NSDictionary *f in a) {
+                NSMutableDictionary *copy = [f mutableCopy]; copy[@"_comboSub"] = sub; [aim addObject:copy];
+            }
+        }
+        NSString *u = [NSString stringWithFormat:@"%@/api/files?juego=%@&categoria=hologramas", kWQCSWPanelBase, game];
+        NSData *d = wq_csw_fetch_data([NSURL URLWithString:u], nil);
+        id j = d ? [NSJSONSerialization JSONObjectWithData:d options:0 error:nil] : nil;
+        NSArray *hol = [j isKindOfClass:NSDictionary.class] ? j[@"files"] : nil;
+        dispatch_async(dispatch_get_main_queue(), ^{
+            __strong typeof(weakSelf) self = weakSelf; if (!self) return;
+            self->_aimbots = aim; self->_holograms = [hol isKindOfClass:NSArray.class] ? hol : @[];
+            self->_status.text = [NSString stringWithFormat:@"%lu aimbots y %lu hologramas disponibles.",
+                (unsigned long)self->_aimbots.count, (unsigned long)self->_holograms.count];
+        });
+    });
+}
+- (NSString *)displayName:(NSDictionary *)f {
+    return [f[@"display_name"] isKindOfClass:NSString.class] && [f[@"display_name"] length] ? f[@"display_name"] :
+      ([f[@"target_name"] isKindOfClass:NSString.class] && [f[@"target_name"] length] ? f[@"target_name"] :
+       ([f[@"name"] isKindOfClass:NSString.class] ? f[@"name"] : @"archivo"));
+}
+- (void)showPicker:(NSArray<NSDictionary *> *)items title:(NSString *)title aimbot:(BOOL)aim {
+    if (!items.count) { _status.text = @"No hay archivos disponibles en esta categoría."; return; }
+    UIAlertController *a = [UIAlertController alertControllerWithTitle:title message:nil preferredStyle:UIAlertControllerStyleActionSheet];
+    for (NSDictionary *f in items) {
+        NSString *name = [self displayName:f];
+        NSString *sub = [f[@"_comboSub"] isEqual:@"con_antena"] ? @" • CON ANTENA" :
+                        ([f[@"_comboSub"] isEqual:@"sin_antena"] ? @" • SIN ANTENA" : @"");
+        [a addAction:[UIAlertAction actionWithTitle:[name stringByAppendingString:sub] style:UIAlertActionStyleDefault handler:^(__unused UIAlertAction *x) {
+            if (aim) { self->_selectedAimbot = f; self->_aimbotSub = f[@"_comboSub"]; self->_aimbotLabel.text = [@"Aimbot: " stringByAppendingString:name]; }
+            else { self->_selectedHologram = f; self->_hologramLabel.text = [@"Holograma: " stringByAppendingString:name]; }
+        }]];
+    }
+    [a addAction:[UIAlertAction actionWithTitle:@"Cancelar" style:UIAlertActionStyleCancel handler:nil]];
+    if (a.popoverPresentationController) { a.popoverPresentationController.sourceView = aim ? _aimbotLabel : _hologramLabel; a.popoverPresentationController.sourceRect = (aim ? _aimbotLabel : _hologramLabel).bounds; }
+    [self presentViewController:a animated:YES completion:nil];
+}
+- (void)chooseAimbot { [self showPicker:_aimbots title:@"Selecciona Aimbot" aimbot:YES]; }
+- (void)chooseHologram { [self showPicker:_holograms title:@"Selecciona Holograma" aimbot:NO]; }
+- (NSString *)serverPath:(NSDictionary *)f { return [f[@"path"] isKindOfClass:NSString.class] ? f[@"path"] : nil; }
+- (NSString *)gamePath:(NSDictionary *)f {
+    NSString *p = [self serverPath:f]; NSArray *parts = p.pathComponents;
+    if (parts.count <= 2) return nil;
+    NSString *rel = [NSString pathWithComponents:[parts subarrayWithRange:NSMakeRange(2, parts.count-2)]];
+    NSString *targetName = [f[@"target_name"] isKindOfClass:NSString.class] ? f[@"target_name"] : rel.lastPathComponent;
+    NSString *dir = rel.stringByDeletingLastPathComponent;
+    return dir.length ? [dir stringByAppendingPathComponent:targetName] : targetName;
+}
+- (NSString *)backupPath:(NSString *)p {
+    NSString *docs = NSSearchPathForDirectoriesInDomains(NSDocumentDirectory,NSUserDomainMask,YES).firstObject;
+    return [[docs stringByAppendingPathComponent:@"CSWRestore"] stringByAppendingPathComponent:p];
+}
+- (BOOL)install:(NSDictionary *)f error:(NSString **)outError {
+    NSString *serverPath = [self serverPath:f], *rel = [self gamePath:f];
+    if (!serverPath.length || !rel.length) { if(outError)*outError=@"Ruta de archivo inválida."; return NO; }
+    NSString *urlString = [NSString stringWithFormat:@"%@/uploads/%@", kWQCSWPanelBase, [serverPath stringByAddingPercentEncodingWithAllowedCharacters:NSCharacterSet.URLPathAllowedCharacterSet]];
+    NSData *data = wq_csw_fetch_data([NSURL URLWithString:urlString], nil);
+    if (!data.length) { if(outError)*outError=@"No se pudo descargar el archivo."; return NO; }
+    NSString *container = wq_game_container_for_bundle(self.bundleID);
+    if (!container.length) { if(outError)*outError=@"No se encontró el contenedor del juego."; return NO; }
+    NSFileManager *fm = NSFileManager.defaultManager;
+    NSString *target = [container stringByAppendingPathComponent:rel], *dir = target.stringByDeletingLastPathComponent;
+    BOOL isDir = NO;
+    if (![fm fileExistsAtPath:target] && (![fm fileExistsAtPath:dir isDirectory:&isDir] || !isDir)) {
+        if(outError)*outError=@"La carpeta de destino no existe en el juego."; return NO;
+    }
+    NSString *backup = [self backupPath:serverPath];
+    if ([fm fileExistsAtPath:target] && ![fm fileExistsAtPath:backup]) {
+        [fm createDirectoryAtPath:backup.stringByDeletingLastPathComponent withIntermediateDirectories:YES attributes:nil error:nil];
+        if (![fm copyItemAtPath:target toPath:backup error:nil]) { if(outError)*outError=@"No se pudo guardar el original."; return NO; }
+    }
+    NSString *docs = NSSearchPathForDirectoriesInDomains(NSDocumentDirectory,NSUserDomainMask,YES).firstObject;
+    NSString *stage = [[docs stringByAppendingPathComponent:@"CSWStaging"] stringByAppendingPathComponent:target.lastPathComponent];
+    [fm createDirectoryAtPath:stage.stringByDeletingLastPathComponent withIntermediateDirectories:YES attributes:nil error:nil];
+    [fm removeItemAtPath:stage error:nil];
+    if (![data writeToFile:stage atomically:YES]) { if(outError)*outError=@"No se pudo preparar el archivo."; return NO; }
+    return wq_csw_paste(stage,target,outError);
+}
+- (BOOL)restore:(NSDictionary *)f error:(NSString **)outError {
+    NSString *p=[self serverPath:f], *rel=[self gamePath:f];
+    if (!p.length || !rel.length) { if(outError)*outError=@"Ruta inválida."; return NO; }
+    NSString *backup=[self backupPath:p];
+    NSFileManager *fm=NSFileManager.defaultManager;
+    if (![fm fileExistsAtPath:backup]) { if(outError)*outError=@"No hay copia original guardada para este archivo."; return NO; }
+    NSString *container=wq_game_container_for_bundle(self.bundleID);
+    if (!container.length) { if(outError)*outError=@"No se encontró el contenedor del juego."; return NO; }
+    NSString *target=[container stringByAppendingPathComponent:rel];
+    NSString *docs=NSSearchPathForDirectoriesInDomains(NSDocumentDirectory,NSUserDomainMask,YES).firstObject;
+    NSString *stage=[[docs stringByAppendingPathComponent:@"CSWStaging"] stringByAppendingPathComponent:target.lastPathComponent];
+    [fm createDirectoryAtPath:stage.stringByDeletingLastPathComponent withIntermediateDirectories:YES attributes:nil error:nil];
+    [fm removeItemAtPath:stage error:nil];
+    if (![fm copyItemAtPath:backup toPath:stage error:nil]) { if(outError)*outError=@"No se pudo preparar el original."; return NO; }
+    return wq_csw_paste(stage,target,outError);
+}
+- (void)runComboRestore:(BOOL)restore {
+    if (_busy) return;
+    if (!_selectedAimbot || !_selectedHologram) { _status.text=@"Primero selecciona un Aimbot y un Holograma."; return; }
+    _busy=YES; _applyButton.enabled=NO; _restoreButton.enabled=NO;
+    NSDictionary *a=_selectedAimbot, *h=_selectedHologram;
+    __weak typeof(self) weakSelf=self;
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED,0), ^{
+        NSString *err=nil;
+        BOOL first=restore ? [weakSelf restore:a error:&err] : [weakSelf install:a error:&err];
+        BOOL second=NO;
+        if (first) second=restore ? [weakSelf restore:h error:&err] : [weakSelf install:h error:&err];
+        dispatch_async(dispatch_get_main_queue(), ^{
+            __strong typeof(weakSelf) self=weakSelf; if(!self)return;
+            self->_busy=NO; self->_applyButton.enabled=YES; self->_restoreButton.enabled=YES;
+            self->_status.text = first && second ? (restore ? @"Original restaurado para ambos archivos ✓" : @"Combo aplicado correctamente ✓")
+                : [NSString stringWithFormat:@"%@ Falló: %@", first ? @"El primer archivo se procesó, pero el segundo no.":@"No se pudo completar el primer archivo.", err ?: @"error desconocido"];
+        });
+    });
+}
+- (void)applyCombo { [self runComboRestore:NO]; }
+- (void)restoreCombo { [self runComboRestore:YES]; }
 @end
 
 // Branded CASAWA navigation shown after a successful CSW key validation.
@@ -14768,15 +14725,13 @@ static BOOL wq_csw_paste(NSString *stagePath, NSString *target, NSString **outEr
 
     NSString *heading = @"Selecciona un juego";
     NSString *caption = @"CASAWA EXTERNAL  •  ACCESS CONTROL";
-    // Solo los dos juegos reales en este paso: "Otro" vive en el paso de
-    // categorías (nivel 1), no aquí.
-    NSArray<NSString *> *titles = @[@"Free Fire MAX", @"Free Fire"];
-    NSArray<NSString *> *symbols = @[@"gamecontroller.fill", @"gamecontroller.fill"];
+    NSArray<NSString *> *titles = @[@"Free Fire MAX", @"Free Fire", @"Otro"];
+    NSArray<NSString *> *symbols = @[@"gamecontroller.fill", @"gamecontroller.fill", @"square.grid.2x2.fill"];
     if (_level == 1) {
         heading = _game;
         caption = @"SELECCIONA UNA CATEGORÍA";
-        titles = @[@"Aimbot", @"Hologramas", @"Otro"];
-        symbols = @[@"scope", @"sparkles", @"square.grid.2x2.fill"];
+        titles = @[@"Aimbot", @"Hologramas", @"COMBO", @"Otro"];
+        symbols = @[@"scope", @"sparkles", @"sparkles", @"square.grid.2x2.fill"];
     } else if (_level == 2) {
         heading = @"Aimbot";
         caption = _game.uppercaseString;
@@ -14849,23 +14804,27 @@ static BOOL wq_csw_paste(NSString *stagePath, NSString *target, NSString **outEr
         [_content.trailingAnchor constraintEqualToAnchor:scroll.contentLayoutGuide.trailingAnchor constant:-22],
         [_content.widthAnchor constraintEqualToAnchor:scroll.frameLayoutGuide.widthAnchor constant:-44]
     ]];
-    wq_installCornerStatus(self);
 }
 - (void)wq_selectItem:(UIButton *)sender
 {
     NSInteger index = sender.tag;
     if (_level == 0) {
-        NSString *game = @[@"Free Fire MAX", @"Free Fire"][index];
+        NSString *game = @[@"Free Fire MAX", @"Free Fire", @"Otro"][index];
         [self.navigationController pushViewController:
             [[WQCSWMenuViewController alloc] initWithLevel:1 game:game category:nil] animated:YES];
     } else if (_level == 1) {
-        NSString *category = @[@"Aimbot", @"Hologramas", @"Otro"][index];
-        if (index == 0) {   // Aimbot keeps its SIN/CON ANTENA step
+        if (index == 2) {
             [self.navigationController pushViewController:
-                [[WQCSWMenuViewController alloc] initWithLevel:2 game:_game category:category] animated:YES];
-        } else {   // Hologramas / Otro: the file screen, never the web panel
-            [self.navigationController pushViewController:
-                [[WQCSWFileApplyViewController alloc] initWithGame:_game category:category sub:nil] animated:YES];
+                [[WQCSWComboViewController alloc] initWithGame:_game] animated:YES];
+        } else {
+            NSString *category = @[@"Aimbot", @"Hologramas", @"Otro"][index == 3 ? 2 : index];
+            if (index == 0) {   // Aimbot keeps its SIN/CON ANTENA step
+                [self.navigationController pushViewController:
+                    [[WQCSWMenuViewController alloc] initWithLevel:2 game:_game category:category] animated:YES];
+            } else {
+                [self.navigationController pushViewController:
+                    [[WQCSWFileApplyViewController alloc] initWithGame:_game category:category sub:nil] animated:YES];
+            }
         }
     } else if (_level == 2) {
         NSString *mode = index == 0 ? @"SIN ANTENA" : @"CON ANTENA";
@@ -15129,27 +15088,7 @@ static BOOL wq_csw_paste(NSString *stagePath, NSString *target, NSString **outEr
     [continueButton.heightAnchor constraintEqualToConstant:53].active = YES;
     [cardStack setCustomSpacing:16 afterView:continueButton];
 
-    // WhatsApp sales channel: leaves the app for wa.me (not the web panel).
-    UIButton *buyButton = [UIButton buttonWithType:UIButtonTypeSystem];
-    buyButton.translatesAutoresizingMaskIntoConstraints = NO;
-    UIButtonConfiguration *buyConfig = [UIButtonConfiguration tintedButtonConfiguration];
-    buyConfig.title = @"COMPRAR KEY";
-    buyConfig.image = [UIImage systemImageNamed:@"cart.fill"];
-    buyConfig.imagePadding = 8;
-    buyConfig.baseForegroundColor = [UIColor colorWithRed:0.16 green:0.83 blue:0.40 alpha:1.0];
-    buyConfig.baseBackgroundColor = [UIColor colorWithWhite:1 alpha:0.06];
-    buyConfig.cornerStyle = UIButtonConfigurationCornerStyleMedium;
-    buyConfig.contentInsets = NSDirectionalEdgeInsetsMake(12, 17, 12, 17);
-    buyConfig.titleTextAttributesTransformer = ^NSDictionary<NSAttributedStringKey,id> *(NSDictionary<NSAttributedStringKey,id> *incoming) {
-        NSMutableDictionary *attrs = [incoming mutableCopy];
-        attrs[NSFontAttributeName] = [UIFont systemFontOfSize:15 weight:UIFontWeightBold];
-        return attrs;
-    };
-    buyButton.configuration = buyConfig;
-    [buyButton addTarget:self action:@selector(wq_buyKey) forControlEvents:UIControlEventTouchUpInside];
-    [cardStack addArrangedSubview:buyButton];
-    [buyButton.heightAnchor constraintEqualToConstant:48].active = YES;
-    [cardStack setCustomSpacing:14 afterView:buyButton];
+    // No web buttons here: nothing inside the app opens the panel.
 
     UILabel *secure = [UILabel new];
     secure.text = @"🔒  Tu key se valida de forma segura con el servidor CSW.";
@@ -15180,7 +15119,6 @@ static BOOL wq_csw_paste(NSString *stagePath, NSString *target, NSString **outEr
     pageWidth.priority = UILayoutPriorityRequired - 1;
     pageWidth.active = YES;
     [page.centerXAnchor constraintEqualToAnchor:scroll.frameLayoutGuide.centerXAnchor].active = YES;
-    wq_installCornerStatus(self);
 }
 
 - (void)viewDidLayoutSubviews
@@ -15271,13 +15209,6 @@ static BOOL wq_csw_paste(NSString *stagePath, NSString *target, NSString **outEr
                 // Valid keys stay saved too (covers keys typed by hand).
                 if (key.length)
                     [NSUserDefaults.standardUserDefaults setObject:key forKey:@"CSWSavedKey"];
-                // When the key expires feeds the corner countdown; cleared if
-                // the server reports no expiry for this key.
-                NSString *expires = [result[@"expires_at"] isKindOfClass:NSString.class] ? result[@"expires_at"] : nil;
-                if (expires.length)
-                    [NSUserDefaults.standardUserDefaults setObject:expires forKey:@"CSWKeyExpiresAt"];
-                else
-                    [NSUserDefaults.standardUserDefaults removeObjectForKey:@"CSWKeyExpiresAt"];
                 UIWindow *window = strongSelf.view.window;
                 if (!window) {
                     [strongSelf wq_showValidationError:@"La key fue validada, pero no se pudo abrir la aplicación. Reinicia CASAWA."];
@@ -15303,21 +15234,6 @@ static BOOL wq_csw_paste(NSString *stagePath, NSString *target, NSString **outEr
         });
     }];
     [validationTask resume];
-}
-
-// Opens the WhatsApp sales chat (wa.me redirects to the installed app).
-- (void)wq_buyKey
-{
-    NSURL *url = [NSURL URLWithString:@"https://wa.me/527341183976"];
-    if (!url) return;
-    [UIApplication.sharedApplication openURL:url options:@{} completionHandler:^(BOOL opened) {
-        if (opened) return;
-        UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"WhatsApp"
-            message:@"No se pudo abrir el enlace. Instala WhatsApp o entra a wa.me/527341183976 desde el navegador."
-            preferredStyle:UIAlertControllerStyleAlert];
-        [alert addAction:[UIAlertAction actionWithTitle:@"OK" style:UIAlertActionStyleDefault handler:nil]];
-        [self presentViewController:alert animated:YES completion:nil];
-    }];
 }
 
 - (void)wq_supportComingSoon
@@ -15661,24 +15577,21 @@ static BOOL wq_full_scan_has_background_time(void)
 }
 
 @interface WQAppDelegate : UIResponder <UIApplicationDelegate>
+@property (nonatomic, strong) UIWindow *window;
 @end
 
 @implementation WQAppDelegate
 
-// iOS 27 refuses to launch an app that names the iOS 27 SDK (this build is
-// stamped 27.1) without the scene lifecycle, and closes it at startup
-// (_UIApplicationEvaluateRuntimeIssueForNoSceneLifecycleAdoption). The scene
-// configuration is what wires WQSceneDelegate, which owns the window; do not
-// replace it with a classic did-finish-launching window.
-- (UISceneConfiguration *)application:(UIApplication *)application
-configurationForConnectingSceneSession:(UISceneSession *)session
-                              options:(UISceneConnectionOptions *)options
+// Use the classic application lifecycle explicitly. This avoids relying on a
+// scene configuration that may not be selected by the installed host/runtime.
+- (BOOL)application:(UIApplication *)application didFinishLaunchingWithOptions:(NSDictionary *)launchOptions
 {
     (void)application;
-    (void)options;
-    UISceneConfiguration *config = [[UISceneConfiguration alloc] initWithName:@"Default" sessionRole:session.role];
-    config.delegateClass = WQSceneDelegate.class;
-    return config;
+    (void)launchOptions;
+    self.window = [[UIWindow alloc] initWithFrame:UIScreen.mainScreen.bounds];
+    self.window.rootViewController = wq_make_root_view_controller();
+    [self.window makeKeyAndVisible];
+    return YES;
 }
 
 @end
