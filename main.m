@@ -14422,9 +14422,9 @@ static BOOL wq_csw_paste(NSString *stagePath, NSString *target, NSString **outEr
 {
     NSString *relPath = [self relativePathOf:serverPath];
     if (!relPath.length) return nil;
-    NSString *gameName = ([it[@"target_name"] isKindOfClass:NSString.class] && [it[@"target_name"] length])
-        ? it[@"target_name"]
-        : relPath.lastPathComponent;
+    // Use the name the file was uploaded with, so several files of the same
+    // ruta (e.g. sin/con antena variants) land in different places.
+    NSString *gameName = relPath.lastPathComponent;
     NSString *dir = relPath.stringByDeletingLastPathComponent;
     return dir.length ? [dir stringByAppendingPathComponent:gameName] : gameName;
 }
