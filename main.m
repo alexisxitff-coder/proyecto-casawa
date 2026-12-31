@@ -14149,9 +14149,10 @@ static BOOL wq_csw_paste(NSString *stagePath, NSString *target, NSString **outEr
         _status.text = @"Esta categoría solo aplica a Free Fire o Free Fire MAX.";
         return;
     }
-    NSMutableString *urlStr = [NSMutableString stringWithFormat:@"%@/api/files?juego=%@&categoria=%@",
-                        kWQCSWPanelBase, juego, self.serverCategory];
-    if (_sub.length) [urlStr appendFormat:@"&sub=%@", _sub];   // sin_antena / con_antena
+    // The list shows every file for the game (aimbots with/without antena and
+    // hologramas together), so the combo can pick any 2 (e.g. an aimbot and
+    // a holograma). Per-file apply/restore still uses each file's own metadata.
+    NSMutableString *urlStr = [NSMutableString stringFormat:@"%@/api/files?juego=%@", kWQCSWPanelBase, juego];
     NSURL *url = [NSURL URLWithString:urlStr];
     if (!url) { _status.text = @"URL inválida."; return; }
     __weak typeof(self) weakSelf = self;
@@ -14281,6 +14282,7 @@ static BOOL wq_csw_paste(NSString *stagePath, NSString *target, NSString **outEr
 
     UIButtonConfiguration *selCfg = [UIButtonConfiguration plainButtonConfiguration];
     selCfg.image = [UIImage systemImageNamed:[self wq_isSelectedAtIndex:index] ? @"checkmark.circle.fill" : @"circle"];
+    selCfg.imageTint = [self wq_isSelectedAtIndex:index] ? [UIColor systemGreenColor] : nil;   // verde cuando está seleccionado
     selCfg.imagePadding = 2;
     selCfg.baseBackgroundColor = [UIColor clearColor];
     selCfg.baseForegroundColor = UIColor.whiteColor;
@@ -14349,6 +14351,20 @@ static BOOL wq_csw_paste(NSString *stagePath, NSString *target, NSString **outEr
         [_selectedIndices addObject:@(index)];
     }
     [self wq_updateComboButtons];
+    [self wq_refreshSelectBoxAtIndex:index];
+}
+
+// Updates a row's select circle: checkmark when selected (green tint),
+// plain circle otherwise.
+- (void)wq_refreshSelectBoxAtIndex:(NSInteger)index
+{
+    UIButton *sb = (index >= 0 && index < (NSInteger)_selectButtons.count) ? _selectButtons[index] : nil;
+    if (!sb || !sb.configuration) return;
+    UIButtonConfiguration *cfg = [sb.configuration copy];
+    BOOL sel = [self wq_isSelectedAtIndex:index];
+    cfg.image = [UIImage systemImageNamed:sel ? @"checkmark.circle.fill" : @"circle"];
+    cfg.imageTint = sel ? [UIColor systemGreenColor] : nil;
+    sb.configuration = cfg;
 }
 
 - (void)wq_updateComboButtons
