@@ -14184,6 +14184,7 @@ static BOOL wq_csw_paste(NSString *stagePath, NSString *target, NSString **outEr
     [_selectButtons removeAllObjects];
     _busyIndex = -1;
     _selectedIndices = [NSMutableArray new];
+    [self wq_updateComboButtons];
     if (!_files.count) {
         _status.text = @"No hay archivos publicados para esta categoría.";
         return;
@@ -14191,7 +14192,6 @@ static BOOL wq_csw_paste(NSString *stagePath, NSString *target, NSString **outEr
     _status.text = _files.count == 1 ? @"1 archivo disponible" :
         [NSString stringWithFormat:@"%lu archivos disponibles", (unsigned long)_files.count];
     for (NSUInteger i = 0; i < _files.count; i++) [_rows addArrangedSubview:[self wq_rowForFile:_files[i] index:(NSInteger)i]];
-    [self wq_updateComboButtons];
 }
 
 - (UIView *)wq_rowForFile:(NSDictionary *)it index:(NSInteger)index
