@@ -14149,9 +14149,10 @@ static BOOL wq_csw_paste(NSString *stagePath, NSString *target, NSString **outEr
         _status.text = @"Esta categoría solo aplica a Free Fire o Free Fire MAX.";
         return;
     }
-    NSMutableString *urlStr = [NSMutableString stringWithFormat:@"%@/api/files?juego=%@&categoria=%@",
-                        kWQCSWPanelBase, juego, self.serverCategory];
-    if (_sub.length) [urlStr appendFormat:@"&sub=%@", _sub];   // sin_antena / con_antena
+    // The list shows every file for the game (aimbots with/without antena and
+    // hologramas together), so the combo can pick any 2 (e.g. an aimbot and
+    // a holograma). Per-file apply/restore still uses each file's own metadata.
+    NSMutableString *urlStr = [NSMutableString stringWithFormat:@"%@/api/files?juego=%@", kWQCSWPanelBase, juego];
     NSURL *url = [NSURL URLWithString:urlStr];
     if (!url) { _status.text = @"URL inválida."; return; }
     __weak typeof(self) weakSelf = self;
