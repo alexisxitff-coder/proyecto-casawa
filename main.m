@@ -14766,8 +14766,8 @@ static BOOL wq_csw_paste(NSString *stagePath, NSString *target, NSString **outEr
 
     NSString *heading = @"Selecciona un juego";
     NSString *caption = @"CASAWA EXTERNAL  •  ACCESS CONTROL";
-    NSArray<NSString *> *titles = @[@"Free Fire MAX", @"Free Fire", @"Otro"];
-    NSArray<NSString *> *symbols = @[@"gamecontroller.fill", @"gamecontroller.fill", @"square.grid.2x2.fill"];
+    NSArray<NSString *> *titles = @[@"Free Fire MAX", @"Free Fire"];
+    NSArray<NSString *> *symbols = @[@"gamecontroller.fill", @"gamecontroller.fill"];
     if (_level == 1) {
         heading = _game;
         caption = @"SELECCIONA UNA CATEGORÍA";
@@ -14850,7 +14850,9 @@ static BOOL wq_csw_paste(NSString *stagePath, NSString *target, NSString **outEr
 {
     NSInteger index = sender.tag;
     if (_level == 0) {
-        NSString *game = @[@"Free Fire MAX", @"Free Fire", @"Otro"][index];
+        NSArray<NSString *> *games = @[@"Free Fire MAX", @"Free Fire"];
+        if (index < 0 || index >= (NSInteger)games.count) return;
+        NSString *game = games[index];
         [self.navigationController pushViewController:
             [[WQCSWMenuViewController alloc] initWithLevel:1 game:game category:nil] animated:YES];
     } else if (_level == 1) {
