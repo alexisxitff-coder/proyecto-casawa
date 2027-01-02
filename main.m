@@ -15617,22 +15617,33 @@ static BOOL wq_full_scan_has_background_time(void)
     return gScanBackgroundTask != UIBackgroundTaskInvalid;
 }
 
+@class WQSceneDelegate;
+
 @interface WQAppDelegate : UIResponder <UIApplicationDelegate>
 @property (nonatomic, strong) UIWindow *window;
 @end
 
 @implementation WQAppDelegate
 
-// Use the classic application lifecycle explicitly. This avoids relying on a
-// scene configuration that may not be selected by the installed host/runtime.
+// iOS 13+ scene lifecycle: WQSceneDelegate owns the window and root controller.
 - (BOOL)application:(UIApplication *)application didFinishLaunchingWithOptions:(NSDictionary *)launchOptions
 {
     (void)application;
     (void)launchOptions;
-    self.window = [[UIWindow alloc] initWithFrame:UIScreen.mainScreen.bounds];
-    self.window.rootViewController = wq_make_root_view_controller();
-    [self.window makeKeyAndVisible];
     return YES;
+}
+
+- (UISceneConfiguration *)application:(UIApplication *)application
+        configurationForConnectingSceneSession:(UISceneSession *)connectingSceneSession
+                                         options:(UISceneConnectionOptions *)options
+{
+    (void)application;
+    (void)options;
+    UISceneConfiguration *configuration =
+        [[UISceneConfiguration alloc] initWithName:@"Default configuration"
+                                       sessionRole:connectingSceneSession.role];
+    configuration.delegateClass = WQSceneDelegate.class;
+    return configuration;
 }
 
 @end
